@@ -34,6 +34,9 @@ jobs:
       - name: PSML output tests for libxc functionals
         run: sh scripts/run_psml_libxc.sh
 
+      - name: libxc functional selection and output writers
+        run: NPROC=$(nproc) sh scripts/run_libxc_xc_tests.sh
+
       - name: libxc functional matrix (quick)
         run: NPROC=$(nproc) sh scripts/run_libxc_matrix.sh quick
 
