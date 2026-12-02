@@ -12,6 +12,7 @@
 #     pseudopotential in the ghost test (TOL_EB, Ha)
 #
 # Usage: sh scripts/run_tests.sh   (from any directory; needs src/oncvpspm.x)
+# NPROC sets the number of runs done in parallel (default 4).
 # Outputs are left in tests/run/nonrel and tests/run/scalarrel.
 
 TOL=1.0e-7
@@ -42,42 +43,39 @@ close() {
 
 TESTDIR=$(cd "$(dirname "$0")/../tests" && pwd)
 EXE=$TESTDIR/../src/oncvpspm.x
+NPROC=${NPROC:-4}
 
-nfail=0
-for mode in nonrel scalarrel; do
-  # NB: do not name a directory "sr": on case-insensitive file systems it
-  # matches the "SR" flag file that switches on the scalar-relativistic mode.
+# one run, called back through xargs as  sh run_tests.sh __run MODE NAME;
+# the result is written to <rundir>/<name>_m.result
+if [ "$1" = __run ]; then
+  mode=$2; name=$3
   rundir=$TESTDIR/run/$mode
-  refdir=$TESTDIR/refs
-  mkdir -p "$rundir" || exit 1
-  rm -f "$rundir/SR"
-  if [ $mode = scalarrel ]; then refdir=$TESTDIR/refs_sr; echo SR > "$rundir/SR"; fi
+  refdir=$TESTDIR/refs; [ $mode = scalarrel ] && refdir=$TESTDIR/refs_sr
+  ref=$refdir/${name}_m.out
+  out=$rundir/${name}_m.out
+  cp "$TESTDIR/data/$name.dat" "$rundir/"
+  # stderr kept apart: gfortran may print notes there at STOP (e.g. about
+  # IEEE_DENORMAL on x86) that are not part of the output being checked
+  (cd "$rundir" && "$EXE" < $name.dat > ${name}_m.out 2> ${name}_m.err)
+  status=$?
 
-  for ref in "$refdir"/*_m.out; do
-    name=$(basename "$ref" _m.out)
-    out=$rundir/${name}_m.out
-    cp "$TESTDIR/data/$name.dat" "$rundir/"
-    # stderr kept apart: gfortran may print notes there at STOP (e.g. about
-    # IEEE_DENORMAL on x86) that are not part of the output being checked
-    (cd "$rundir" && "$EXE" < $name.dat > ${name}_m.out 2> ${name}_m.err)
-    status=$?
+  msg=""
+  [ $status -ne 0 ] && msg="$msg exit-status=$status"
+  grep -q ERROR "$out" && msg="$msg ERROR-in-output"
+  last_out=$(awk 'NF{l=$0} END{print l}' "$out")
+  last_ref=$(awk 'NF{l=$0} END{print l}' "$ref")
+  [ "$last_out" != "$last_ref" ] && msg="$msg incomplete-output"
+  e_out=$(awk '/all-electron total energy/{print $NF; exit}' "$out" | tr D E)
+  e_ref=$(awk '/all-electron total energy/{print $NF; exit}' "$ref" | tr D E)
+  close "${e_out:--}" "${e_ref:--}" $TOL rel \
+    || msg="$msg Etot($e_out vs ref $e_ref)"
+  set -- $(diag "$out"); ep_out=$1; ev_out=$2; eb_out=$3
+  set -- $(diag "$ref"); ep_ref=$1; ev_ref=$2; eb_ref=$3
+  close $ep_out $ep_ref $TOL rel    || msg="$msg Epseudo($ep_out vs ref $ep_ref)"
+  close $ev_out $ev_ref $TOL_EV abs || msg="$msg eval($ev_out vs ref $ev_ref)"
+  close $eb_out $eb_ref $TOL_EB abs || msg="$msg Ebasis($eb_out vs ref $eb_ref)"
 
-    msg=""
-    [ $status -ne 0 ] && msg="$msg exit-status=$status"
-    grep -q ERROR "$out" && msg="$msg ERROR-in-output"
-    last_out=$(awk 'NF{l=$0} END{print l}' "$out")
-    last_ref=$(awk 'NF{l=$0} END{print l}' "$ref")
-    [ "$last_out" != "$last_ref" ] && msg="$msg incomplete-output"
-    e_out=$(awk '/all-electron total energy/{print $NF; exit}' "$out" | tr D E)
-    e_ref=$(awk '/all-electron total energy/{print $NF; exit}' "$ref" | tr D E)
-    close "${e_out:--}" "${e_ref:--}" $TOL rel \
-      || msg="$msg Etot($e_out vs ref $e_ref)"
-    set -- $(diag "$out"); ep_out=$1; ev_out=$2; eb_out=$3
-    set -- $(diag "$ref"); ep_ref=$1; ev_ref=$2; eb_ref=$3
-    close $ep_out $ep_ref $TOL rel    || msg="$msg Epseudo($ep_out vs ref $ep_ref)"
-    close $ev_out $ev_ref $TOL_EV abs || msg="$msg eval($ev_out vs ref $ev_ref)"
-    close $eb_out $eb_ref $TOL_EB abs || msg="$msg Ebasis($eb_out vs ref $eb_ref)"
-
+  {
     if [ -z "$msg" ]; then
       printf "ok    %-9s %-12s Etot=%s Epseudo=%s eval=%s Ebasis=%s\n" \
         $mode $name "$e_out" $ep_out $ev_out $eb_out
@@ -85,8 +83,37 @@ for mode in nonrel scalarrel; do
       printf "FAIL  %-9s %-12s%s\n" $mode $name "$msg"
       grep ERROR "$out" | head -3
       head -20 "$rundir/${name}_m.err"
-      nfail=$((nfail+1))
     fi
+  } > "$rundir/${name}_m.result"
+  exit 0
+fi
+
+[ -x "$EXE" ] || { echo "no executable $EXE"; exit 1; }
+for mode in nonrel scalarrel; do
+  # NB: do not name a directory "sr": on case-insensitive file systems it
+  # matches the "SR" flag file that switches on the scalar-relativistic mode.
+  rundir=$TESTDIR/run/$mode
+  mkdir -p "$rundir" || exit 1
+  rm -f "$rundir"/*_m.result "$rundir/SR"
+  [ $mode = scalarrel ] && echo SR > "$rundir/SR"
+done
+
+for mode in nonrel scalarrel; do
+  refdir=$TESTDIR/refs; [ $mode = scalarrel ] && refdir=$TESTDIR/refs_sr
+  for ref in "$refdir"/*_m.out; do
+    [ -f "$ref" ] && echo "$mode $(basename "$ref" _m.out)"
+  done
+done | xargs -n 2 -P "$NPROC" sh "$0" __run
+
+nfail=0
+for mode in nonrel scalarrel; do
+  rundir=$TESTDIR/run/$mode
+  refdir=$TESTDIR/refs; [ $mode = scalarrel ] && refdir=$TESTDIR/refs_sr
+  for ref in "$refdir"/*_m.out; do
+    [ -f "$ref" ] || continue
+    res=$rundir/$(basename "$ref" _m.out)_m.result
+    if [ -f "$res" ]; then cat "$res"; else echo "FAIL  $mode $(basename "$ref" _m.out) no-result"; fi
+    grep -q '^ok' "$res" 2>/dev/null || nfail=$((nfail+1))
   done
   rm -f "$rundir/SR"
 done
