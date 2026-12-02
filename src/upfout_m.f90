@@ -342,8 +342,8 @@
 &        'functional="TASK"'
 
    else
-     write(6,'(t8,a)') &
-&        'upfout: ERROR iexc = ',iexc,' is presently unsupported for UPF output'
+     write(6,'(/a,i8,a)') &
+&        'ERROR upfout: iexc = ',iexc,' is presently unsupported for UPF output'
      stop
    end if
 

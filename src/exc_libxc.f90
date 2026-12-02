@@ -43,6 +43,21 @@ subroutine exc_libxc_m(iexc, al, rho, tau, vxc, vtau, exc, rr, mmax)
 !         the meta-GGA KS equation as the kinetic-energy renormalization
 !         1/(1+vtau). Direct libxc output, no rescaling needed.
 !
+! === Supported functionals ===
+!  3D LDA, GGA and meta-GGA exchange, correlation or exchange-correlation
+!  functionals; with two ids, one must be exchange and the other correlation
+!  (in either order). Hybrids, functionals needing the Laplacian of the
+!  density or VV10 non-local correlation, and kinetic-energy functionals stop
+!  the program with an ERROR message.
+!
+! === Debugging floating-point exceptions ===
+!  With the environment variable ONCVPSP_LIBXC_PROBE=1 (or 2), every libxc
+!  call is repeated point by point with halting disabled, and each grid point
+!  that raises IEEE invalid, overflow or divide-by-zero (with 2: also
+!  underflow) is written to the file libxc_probe.txt in the run directory,
+!  with r, rho, sigma, tau, the reduced gradient s and the iso-orbital
+!  indicator alpha. This costs one extra libxc evaluation per call.
+!
  use iso_c_binding
  use, intrinsic :: ieee_exceptions
  implicit none
@@ -60,6 +75,10 @@ subroutine exc_libxc_m(iexc, al, rho, tau, vxc, vtau, exc, rr, mmax)
  integer(c_int), parameter :: XC_FAMILY_LDA  = 1
  integer(c_int), parameter :: XC_FAMILY_GGA  = 2
  integer(c_int), parameter :: XC_FAMILY_MGGA = 4
+ integer(c_int), parameter :: XC_EXCHANGE = 0, XC_CORRELATION = 1, &
+&                             XC_EXCHANGE_CORRELATION = 2
+ integer(c_int), parameter :: XC_FLAGS_3D = 128, XC_FLAGS_VV10 = 1024, &
+&                             XC_FLAGS_NEEDS_LAPLACIAN = 32768
 
 ! C interfaces to libxc (libxc 6.x: np is size_t)
  interface
@@ -100,6 +119,20 @@ subroutine exc_libxc_m(iexc, al, rho, tau, vxc, vtau, exc, rr, mmax)
      type(c_ptr), value :: info
      integer(c_int)     :: fam
    end function xc_func_info_get_family
+
+   function xc_func_info_get_flags(info) &
+&      bind(c, name='xc_func_info_get_flags') result(flags)
+     import :: c_ptr, c_int
+     type(c_ptr), value :: info
+     integer(c_int)     :: flags
+   end function xc_func_info_get_flags
+
+   function xc_func_info_get_kind(info) &
+&      bind(c, name='xc_func_info_get_kind') result(kind)
+     import :: c_ptr, c_int
+     type(c_ptr), value :: info
+     integer(c_int)     :: kind
+   end function xc_func_info_get_kind
 
    function xc_func_info_get_name(info) &
 &      bind(c, name='xc_func_info_get_name') result(cptr)
@@ -147,6 +180,16 @@ subroutine exc_libxc_m(iexc, al, rho, tau, vxc, vtau, exc, rr, mmax)
  character(kind=c_char, len=1), pointer :: cname(:)
  character(len=256) :: fname
  logical :: fpe_underflow
+ integer(c_int)    :: flags, kinds(2)
+ logical :: badfunc
+! debugging probe (ONCVPSP_LIBXC_PROBE)
+ integer, save :: probe_level = -1, probe_unit = -1, ncall = 0
+ character(len=8) :: envval
+ integer :: ip, envlen, envstat
+ logical :: hmode(4), fl(4)
+ type(ieee_flag_type), parameter :: probefl(4) = &
+&   (/ IEEE_INVALID, IEEE_OVERFLOW, IEEE_DIVIDE_BY_ZERO, IEEE_UNDERFLOW /)
+ real(dp) :: s_red, alpha, kf, tau_unif
 
  real(dp), allocatable :: rho_loc(:), tau_loc(:), sigma(:)
  real(dp), allocatable :: dpr(:), dppr(:), dlap(:)
@@ -180,6 +223,22 @@ subroutine exc_libxc_m(iexc, al, rho, tau, vxc, vtau, exc, rr, mmax)
 
  np_c = int(mmax, c_size_t)
 
+ if (probe_level < 0) then
+   probe_level = 0
+   call get_environment_variable('ONCVPSP_LIBXC_PROBE', envval, envlen, envstat)
+   if (envstat == 0 .and. envlen > 0) read(envval, *, iostat=envstat) probe_level
+   if (envstat /= 0) probe_level = 0
+   if (probe_level > 0) then
+     open(newunit=probe_unit, file='libxc_probe.txt', status='replace')
+     write(probe_unit,'(a)') '# call   id     ip  IOZU            r          rho' // &
+&      '        sigma          tau            s        alpha           zk'
+     write(6,'(a,i2,a)') '  exc_libxc_m: ONCVPSP_LIBXC_PROBE=', probe_level, &
+&      ', IEEE exceptions of libxc written to libxc_probe.txt'
+   end if
+ end if
+ ncall = ncall + 1
+ kinds(:) = -1
+
  vxc(:)  = 0.0d0
  vtau(:) = 0.0d0
  exc(:)  = 0.0d0
@@ -201,24 +260,88 @@ subroutine exc_libxc_m(iexc, al, rho, tau, vxc, vtau, exc, rr, mmax)
    func_ptr = xc_func_alloc()
    rc_init  = xc_func_init(func_ptr, id_xc, XC_UNPOLARIZED)
    if (rc_init /= 0) then
-     write(6,'(a,i6,a,i4)') &
-&      '  exc_libxc_m: xc_func_init failed for id ', id(ifunc), ', rc=', rc_init
+     write(6,'(/a,i6,a,i4)') &
+&      'ERROR exc_libxc_m: xc_func_init failed for libxc id ', id(ifunc), ', rc=', rc_init
      stop
    end if
 
    info_ptr = xc_func_get_info(func_ptr)
    family   = xc_func_info_get_family(info_ptr)
+   flags    = xc_func_info_get_flags(info_ptr)
+   kinds(ifunc) = xc_func_info_get_kind(info_ptr)
 
+   name_cptr = xc_func_info_get_name(info_ptr)
+   call c_f_pointer(name_cptr, cname, [256])
+   fname = ' '
+   do ii = 1, 256
+     if (cname(ii) == c_null_char) exit
+     fname(ii:ii) = cname(ii)
+   end do
    if (functprinted == 0) then
-     name_cptr = xc_func_info_get_name(info_ptr)
-     call c_f_pointer(name_cptr, cname, [256])
-     fname = ' '
-     do ii = 1, 256
-       if (cname(ii) == c_null_char) exit
-       fname(ii:ii) = cname(ii)
-     end do
      write(6,'(a,i6,2a)') '  exc_libxc_m: functional ', id(ifunc), &
 &      ': ', trim(fname)
+   end if
+
+! reject what this interface cannot treat correctly
+   badfunc = .true.
+   if (family /= XC_FAMILY_LDA .and. family /= XC_FAMILY_GGA .and. &
+&      family /= XC_FAMILY_MGGA) then
+     write(6,'(/a,i6,3a,i4,a)') 'ERROR exc_libxc_m: libxc functional ', id(ifunc), &
+&      ' (', trim(fname), ') has family ', family, &
+&      '; only LDA, GGA and meta-GGA are supported (no hybrids)'
+   else if (iand(flags, XC_FLAGS_NEEDS_LAPLACIAN) /= 0) then
+     write(6,'(/a,i6,3a)') 'ERROR exc_libxc_m: libxc functional ', id(ifunc), &
+&      ' (', trim(fname), ') depends on the Laplacian of the density, not supported'
+   else if (iand(flags, XC_FLAGS_VV10) /= 0) then
+     write(6,'(/a,i6,3a)') 'ERROR exc_libxc_m: libxc functional ', id(ifunc), &
+&      ' (', trim(fname), ') needs VV10 non-local correlation, not supported'
+   else if (iand(flags, XC_FLAGS_3D) == 0) then
+     write(6,'(/a,i6,3a)') 'ERROR exc_libxc_m: libxc functional ', id(ifunc), &
+&      ' (', trim(fname), ') is not a 3D functional'
+   else if (kinds(ifunc) /= XC_EXCHANGE .and. kinds(ifunc) /= XC_CORRELATION .and. &
+&           kinds(ifunc) /= XC_EXCHANGE_CORRELATION) then
+     write(6,'(/a,i6,3a)') 'ERROR exc_libxc_m: libxc functional ', id(ifunc), &
+&      ' (', trim(fname), ') is not an exchange or correlation functional'
+   else
+     badfunc = .false.
+   end if
+   if (badfunc) stop
+
+! optional debugging probe: point-by-point evaluation, halting disabled
+   if (probe_level > 0) then
+     call ieee_get_halting_mode(probefl, hmode)
+     call ieee_set_halting_mode(probefl, .false.)
+     do ip = 1, mmax
+       call ieee_set_flag(probefl, .false.)
+       select case (family)
+       case (XC_FAMILY_LDA)
+         call xc_lda_exc_vxc(func_ptr, 1_c_size_t, rho_loc(ip), zk(ip), vrho_arr(ip))
+       case (XC_FAMILY_GGA)
+         call xc_gga_exc_vxc(func_ptr, 1_c_size_t, rho_loc(ip), sigma(ip), &
+&                            zk(ip), vrho_arr(ip), vsigma_arr(ip))
+       case (XC_FAMILY_MGGA)
+         call xc_mgga_exc_vxc(func_ptr, 1_c_size_t, rho_loc(ip), sigma(ip), dlap(ip), &
+&                             tau_loc(ip), zk(ip), vrho_arr(ip), vsigma_arr(ip), &
+&                             vlapl_arr(ip), vtau_arr(ip))
+       end select
+       call ieee_get_flag(probefl, fl)
+       if (probe_level < 2) fl(4) = .false.
+       if (any(fl)) then
+         s_red = 0.0d0; alpha = 0.0d0
+         if (rho_loc(ip) > 0.0d0) then
+           kf = (3.0d0*pi**2*rho_loc(ip))**(1.0d0/3.0d0)
+           s_red = sqrt(sigma(ip))/(2.0d0*kf*rho_loc(ip))
+           tau_unif = 0.3d0*(3.0d0*pi**2)**(2.0d0/3.0d0)*rho_loc(ip)**(5.0d0/3.0d0)
+           alpha = (tau_loc(ip) - sigma(ip)/(8.0d0*rho_loc(ip)))/tau_unif
+         end if
+         write(probe_unit,'(i6,i5,i7,2x,4l1,1p,7e13.4)') ncall, id(ifunc), ip, fl, &
+&          rr(ip), rho_loc(ip), sigma(ip), tau_loc(ip), s_red, alpha, zk(ip)
+       end if
+     end do
+     flush(probe_unit)
+     call ieee_set_flag(probefl, .false.)
+     call ieee_set_halting_mode(probefl, hmode)
+     vlapl_arr(:) = 0.0d0
    end if
 
    select case (family)
@@ -269,11 +392,7 @@ subroutine exc_libxc_m(iexc, al, rho, tau, vxc, vtau, exc, rr, mmax)
      vtau(:) = vtau(:) + vtau_arr(:)
 
    case default
-     write(6,'(a,i6,a,i4)') &
-&      '  exc_libxc_m: unsupported libxc family for functional id ', &
-&      id(ifunc), ', family = ', family
-     write(6,'(a)') &
-&      '  Supported families: LDA (1), GGA (2), meta-GGA (4).'
+!    not reached: other families are rejected above
      stop
 
    end select
@@ -282,6 +401,16 @@ subroutine exc_libxc_m(iexc, al, rho, tau, vxc, vtau, exc, rr, mmax)
    call xc_func_free(func_ptr)
 
  end do
+
+! two functionals: one exchange and one correlation, in either order
+ if (id(1) /= 0 .and. id(2) /= 0) then
+   if (.not. ((kinds(1) == XC_EXCHANGE .and. kinds(2) == XC_CORRELATION) .or. &
+&             (kinds(1) == XC_CORRELATION .and. kinds(2) == XC_EXCHANGE))) then
+     write(6,'(/a,i8,a,2i6,a)') 'ERROR exc_libxc_m: iexc=', iexc, ' combines libxc ids', &
+&      id(1), id(2), ' that are not one exchange and one correlation functional'
+     stop
+   end if
+ end if
 
 ! Restore caller's underflow halting mode
  call ieee_set_halting_mode(IEEE_UNDERFLOW, fpe_underflow)
