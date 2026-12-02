@@ -40,9 +40,14 @@ LIBS = -L/Users/mverstra/CODES/LAPACK/ -llapack -lblas
 LIBXC_ROOT = /Users/mverstra/CODES/LIBXC/libxc
 
 ##### xmlf90 wxml library (bundled in src/xmlf90-wxml/) #####
+# The bundled copy is used by default. To link an external xmlf90
+# installation instead, uncomment XMLF90_ROOT and point it to it.
+# The library is taken from $(XMLF90_ROOT)/lib and the .mod files from
+# $(XMLF90_ROOT)/include; set XMLF90_INCDIR if they are elsewhere (CMake
+# installs of xmlf90 put them in include/xmlf90/<compiler-id>).
+# Run "make clean" in src/ after changing this setting.
 #XMLF90_ROOT = /Users/mverstra/CODES/XMLF90/1.6.3/
-#LIBS += -L$(XMLF90_ROOT)/lib -lxmlf90
-#FFLAGS += -I$(XMLF90_ROOT)/include
+#XMLF90_INCDIR = $(XMLF90_ROOT)/include/xmlf90/GNU-12.3.0
 
 
 

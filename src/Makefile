@@ -7,11 +7,22 @@
 
 include ../make.inc
 
-# Bundled xmlf90-wxml library (XML writing only)
+# xmlf90 (XML writing, for PSML output). By default the bundled wxml
+# subset in xmlf90-wxml/ is built and used. Set XMLF90_ROOT in make.inc
+# to link an external xmlf90 installation instead; if its .mod files are
+# not in $(XMLF90_ROOT)/include, also set XMLF90_INCDIR.
+# Run "make clean" in src/ after changing this setting.
 WXML_DIR  = xmlf90-wxml
-WXML_LIB  = $(WXML_DIR)/libwxml.a
-WXML_LIBS = -L$(WXML_DIR) -lwxml
-WXML_INC  = -I$(WXML_DIR)
+ifdef XMLF90_ROOT
+  XMLF90_INCDIR ?= $(XMLF90_ROOT)/include
+  WXML_LIB  =
+  WXML_LIBS = -L$(XMLF90_ROOT)/lib -lxmlf90
+  WXML_INC  = -I$(XMLF90_INCDIR)
+else
+  WXML_LIB  = $(WXML_DIR)/libwxml.a
+  WXML_LIBS = -L$(WXML_DIR) -lwxml
+  WXML_INC  = -I$(WXML_DIR)
+endif
 
 # libxc: optional, controlled by LIBXC_ROOT in make.inc
 ifdef LIBXC_ROOT
@@ -55,9 +66,11 @@ OBJS_OPSPMX =	$(OBJS_ALL) $(OBJS_ALLM) $(OBJS_PSML) $(OBJS_MX)
 
 all: oncvpspm oncvpspmx
 
+ifndef XMLF90_ROOT
 # Build the bundled wxml library
 $(WXML_LIB):
 	$(MAKE) -C $(WXML_DIR) module
+endif
 
 oncvpspm:	$(WXML_LIB) $(OBJS_OPSPM)
 		$(FLINKER) -o oncvpspm.x $(OBJS_OPSPM) $(WXML_LIBS) $(LIBS)
@@ -65,8 +78,10 @@ oncvpspm:	$(WXML_LIB) $(OBJS_OPSPM)
 oncvpspmx:	$(WXML_LIB) $(OBJS_OPSPMX)
 		$(FLINKER) -o oncvpspmx.x $(OBJS_OPSPMX) $(WXML_LIBS) $(LIBS)
 
-# m_psmlout_m needs the wxml .mod files
+# m_psmlout_m needs the wxml .mod files (bundled library only)
+ifndef XMLF90_ROOT
 m_psmlout_m.o: $(WXML_LIB)
+endif
 
 #
 # This file might need to be compiled without optimization

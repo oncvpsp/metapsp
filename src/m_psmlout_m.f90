@@ -541,31 +541,33 @@ if (stat == 0) close(66, status='delete')
 
 !DRH - semilocal potentials have no use in metaagga calculation and will
 !DRH not be included in psml output
-! call xml_NewElement(xf,"semilocal-potentials")
-! if (srel) then
-!    call my_add_attribute(xf,"set","scalar_relativistic")
-! else
-!    call my_add_attribute(xf,"set","non_relativistic")
-! endif
-! !  
-! vpsd: do i = 1, npots
-!    vps => vpuns(:,i)
+!AG: Restored to test
+  
+call xml_NewElement(xf,"semilocal-potentials")
+if (srel) then
+   call my_add_attribute(xf,"set","scalar_relativistic")
+else
+   call my_add_attribute(xf,"set","non_relativistic")
+endif
+!  
+vpsd: do i = 1, npots
+   vps => vpuns(:,i)
 
-!    ! This call resamples vps onto r0, but avoids extrapolation to r=0,
-!    ! in case unscreening of the potentials causes unwanted oscillations
-!    ! This is the same procedure introduced in V4 of oncvpsp for upf
-!    ! and psp8 output. It is used below for the local potential also.
-!    
-!    call resample(r,vps,npts,r0,isample,f0,nrl, override_at_zero=.true.)
-!    write(fname,"(a,i1,a)") "slps.l=", ll(i), ".check"
-!    call check_grid(r,vps,npts,r0,f0,nrl,fname)
-!    call write_psml_item(xf, class="slps", &
-!                         n=nn(i), l=ll(i), &
-!                         rc=rc(i), eref= epa(1,ll(i)+1),&
-!                         f=f0(1:nrl))
-! enddo vpsd
-! call xml_EndElement(xf,"semilocal-potentials")
-!
+   ! This call resamples vps onto r0, but avoids extrapolation to r=0,
+   ! in case unscreening of the potentials causes unwanted oscillations
+   ! This is the same procedure introduced in V4 of oncvpsp for upf
+   ! and psp8 output. It is used below for the local potential also.
+   
+   call resample(r,vps,npts,r0,isample,f0,nrl, override_at_zero=.true.)
+   write(fname,"(a,i1,a)") "slps.l=", ll(i), ".check"
+   call check_grid(r,vps,npts,r0,f0,nrl,fname)
+   call write_psml_item(xf, class="slps", &
+                        n=nn(i), l=ll(i), &
+                        rc=rc(i), eref= epa(1,ll(i)+1),&
+                        f=f0(1:nrl))
+enddo vpsd
+call xml_EndElement(xf,"semilocal-potentials")
+
 
         vlocal => vpuns(:,lloc+1)
         call xml_NewElement(xf,"local-potential")
