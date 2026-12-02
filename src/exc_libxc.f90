@@ -250,6 +250,12 @@ subroutine exc_libxc_m(iexc, al, rho, tau, vxc, vtau, exc, rr, mmax)
 ! it. With gfortran -ffpe-trap=underflow this would stop the program (as
 ! SIGILL on macOS ARM64). Invalid, overflow and divide-by-zero are left as
 ! set by the caller, so genuine NaN/Inf from libxc are still caught.
+! The underflows cannot be avoided by filtering the input: they are driven by
+! the reduced gradient (s > ~1.8, and s < ~1e-4 at the nucleus and shell
+! extrema in the exchange) and by alpha ~ 1, at densities from libxc's own
+! thresholds (1e-11 to 1e-15, below which libxc skips the point) up to the
+! core (rho ~ 1e2 for Bi), where clamping s or alpha would change the
+! functional. See ONCVPSP_LIBXC_PROBE=2 above to list them.
  call ieee_get_halting_mode(IEEE_UNDERFLOW, fpe_underflow)
  call ieee_set_halting_mode(IEEE_UNDERFLOW, .false.)
 
