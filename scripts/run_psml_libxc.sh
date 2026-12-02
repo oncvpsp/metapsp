@@ -10,10 +10,9 @@
 #
 # Usage: sh scripts/run_psml_libxc.sh   (from any directory)
 
-# Relative tolerance. Away from the origin libxc and internal r2SCAN01 agree to
-# ~1e-7; the r=0 point of the local potential (filled in by polynomial
-# extrapolation in m_psmlout) differs by ~4e-5 relative.
-TOL=1.0e-4
+# Relative tolerance. With the same smoothing near the nucleus applied to both
+# (vout_m), libxc and internal r2SCAN01 PSML data agree to ~1e-6 relative.
+TOL=1.0e-5
 TESTDIR=$(cd "$(dirname "$0")/../tests" && pwd)
 EXE=$TESTDIR/../src/oncvpspm.x
 RUNDIR=$TESTDIR/run/psml_libxc
