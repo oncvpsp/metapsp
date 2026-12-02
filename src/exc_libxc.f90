@@ -146,7 +146,7 @@ subroutine exc_libxc_m(iexc, al, rho, tau, vxc, vtau, exc, rr, mmax)
  type(c_ptr) :: func_ptr, info_ptr, name_cptr
  character(kind=c_char, len=1), pointer :: cname(:)
  character(len=256) :: fname
- logical :: fpe_invalid, fpe_overflow, fpe_zero, fpe_underflow
+ logical :: fpe_underflow
 
  real(dp), allocatable :: rho_loc(:), tau_loc(:), sigma(:)
  real(dp), allocatable :: dpr(:), dppr(:), dlap(:)
@@ -184,18 +184,15 @@ subroutine exc_libxc_m(iexc, al, rho, tau, vxc, vtau, exc, rr, mmax)
  vtau(:) = 0.0d0
  exc(:)  = 0.0d0
 
-! Save current FPE halting modes and disable them before calling libxc.
-! mGGA functionals can legitimately produce underflow/overflow near zero density
-! (e.g. in alpha = (tau - tau_W)/(tau_0 + tau_W)). On macOS ARM64, gfortran's
-! -ffpe-trap delivers such exceptions as SIGILL, so we bracket libxc calls.
- call ieee_get_halting_mode(IEEE_INVALID,       fpe_invalid)
- call ieee_get_halting_mode(IEEE_OVERFLOW,       fpe_overflow)
- call ieee_get_halting_mode(IEEE_DIVIDE_BY_ZERO, fpe_zero)
- call ieee_get_halting_mode(IEEE_UNDERFLOW,      fpe_underflow)
- call ieee_set_halting_mode(IEEE_INVALID,       .false.)
- call ieee_set_halting_mode(IEEE_OVERFLOW,       .false.)
- call ieee_set_halting_mode(IEEE_DIVIDE_BY_ZERO, .false.)
- call ieee_set_halting_mode(IEEE_UNDERFLOW,      .false.)
+! Disable halting on underflow (only) while calling libxc, and restore the
+! caller's mode afterwards. Underflow is benign here: e.g. r2SCAN correlation
+! contains exp(-p**2/dp2**4), dp2=0.361, which underflows to 0 for reduced
+! gradient s > ~1.87 (already at r ~ 4 bohr in Si), and libxc does not guard
+! it. With gfortran -ffpe-trap=underflow this would stop the program (as
+! SIGILL on macOS ARM64). Invalid, overflow and divide-by-zero are left as
+! set by the caller, so genuine NaN/Inf from libxc are still caught.
+ call ieee_get_halting_mode(IEEE_UNDERFLOW, fpe_underflow)
+ call ieee_set_halting_mode(IEEE_UNDERFLOW, .false.)
 
  do ifunc = 1, 2
    if (id(ifunc) == 0) cycle
@@ -286,11 +283,8 @@ subroutine exc_libxc_m(iexc, al, rho, tau, vxc, vtau, exc, rr, mmax)
 
  end do
 
-! Restore caller's FPE halting modes
- call ieee_set_halting_mode(IEEE_INVALID,       fpe_invalid)
- call ieee_set_halting_mode(IEEE_OVERFLOW,       fpe_overflow)
- call ieee_set_halting_mode(IEEE_DIVIDE_BY_ZERO, fpe_zero)
- call ieee_set_halting_mode(IEEE_UNDERFLOW,      fpe_underflow)
+! Restore caller's underflow halting mode
+ call ieee_set_halting_mode(IEEE_UNDERFLOW, fpe_underflow)
 
  if (functprinted == 0) functprinted = 1
 
