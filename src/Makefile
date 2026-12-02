@@ -88,6 +88,10 @@ endif
 #
 exc_off_pbe.o: FFLAGS=$(FFLAGS_NOCHECKS)
 
+# Clear the default suffix list first: otherwise make's built-in Modula-2
+# rule (.mod.o) takes a Fortran module file such as r2scanmod.mod as the
+# source of r2scanmod.o, and edits to r2scanmod.F90 are never recompiled.
+.SUFFIXES:
 .SUFFIXES: .c .o .f .f90 .F90
 
 .F90.o:

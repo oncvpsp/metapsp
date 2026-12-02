@@ -114,7 +114,11 @@ IMPLICIT NONE
   REAL(8) :: eex,eec,vtx,vtc,vvxn,vvcn,vvxs,vvcs
 
   eex=0.d0;eec=0.d0;vtx=0.d0;vtc=0.d0;vvxn=0.d0;vvcn=0.d0;vvxs=0.d0;vvcs=0.d0
-  if(rho<(machine_zero**0.333333333333333333333333333333333d0)) return
+  if(rho<(machine_zero**0.333333333333333333333333333333333d0)) then
+! negligible density: zero the outputs, which are otherwise left undefined
+    exc=0.d0;vtau=0.d0;vxcn=0.d0;vxcs=0.d0
+    return
+  end if
   sigma=grad*grad
   rr=rho;ss=sigma;tt=tau
   rr=max(machine_zero,rr)
