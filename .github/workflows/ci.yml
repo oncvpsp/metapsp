@@ -22,35 +22,23 @@ jobs:
             gfortran liblapack-dev libblas-dev libxc-dev libxml2-utils
 
       # The tracked make.inc holds developer-specific paths: replace it here.
-      # Same GNU cpp settings as the developer make.inc, plus -nostdinc: on
-      # Linux, cpp otherwise pre-includes glibc's stdc-predef.h, and with -C
-      # its C comments end up in the *_cpp.f90 files given to gfortran.
-      - name: Write make.inc for CI
-        run: |
-          cat > make.inc <<'EOF'
-          F77        = gfortran
-          F90        = gfortran
-          FLINKER    = $(F90)
-          CC         = gcc
-          CPP        = cpp -E -C -nostdinc
-          FCCPP      = cpp -E -C -nostdinc
-          CPPFLAGS   = -P -std=c99 -DHAVE_FC_ISO_C_BINDING=1
-          FCCPPFLAGS = -P -std=c99 -DHAVE_FC_ISO_C_BINDING=1
-          FFLAGS     = -O3 -ffast-math -funroll-loops -g -Wall -Wextra -Wno-unused -Wsurprising -fbacktrace -ffree-line-length-0 -fcheck=all -ffpe-trap=invalid,zero,overflow,underflow -finit-real=snan
-          CFLAGS     = -O3
-          LIBS       = -llapack -lblas
-          LIBXC_ROOT = /usr
-          EOF
-          cat make.inc
+      - name: Use the CI make.inc
+        run: cp .github/ci/make.inc.ubuntu make.inc
 
       - name: Build
         run: make -C src all
 
       - name: Reference tests
-        run: sh scripts/run_tests.sh
+        run: NPROC=$(nproc) sh scripts/run_tests.sh
 
       - name: PSML output tests for libxc functionals
         run: sh scripts/run_psml_libxc.sh
+
+      - name: libxc functional selection and output writers
+        run: NPROC=$(nproc) sh scripts/run_libxc_xc_tests.sh
+
+      - name: libxc functional matrix (quick)
+        run: NPROC=$(nproc) sh scripts/run_libxc_matrix.sh quick
 
       - name: Upload test outputs
         if: failure()

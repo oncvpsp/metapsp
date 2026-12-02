@@ -69,6 +69,9 @@
  allocate(vxcd(mmax),exca(mmax))
  allocate(rhosm(mmax),tausm(mmax),vxcsm(mmax),vtausm(mmax))
  allocate(foutv(mmax),foutx(mmax),foutfc(mmax))
+! r2scanfun (r2scanmod.F90) returns without setting exc when rho is below
+! machine_zero**(1/3), so exca must start at zero.
+ exca(:)=0.0d0
 
 
  al = 0.01d0 * dlog(rr(101) / rr(1))
@@ -164,6 +167,19 @@
    call excr2scan01_m(al,rho,tau,vxc,vtau,exca,rr,mmax)
 
 
+ else if(iexc < 0) then
+   call exc_libxc_m(iexc,al,rho,tau,vxc,vtau,exca,rr,mmax)
+ else
+   write(6,'(/a,i7)') 'ERROR vout_m: bad input iexc =',iexc
+   stop
+ end if
+
+! Smooth vxc and vtau near the nucleus for the meta-GGAs, internal (iexc=5)
+! and libxc (iexc<0) alike: their vxc contains numerical derivatives that are
+! noisy at the smallest radii, and without this the scalar-relativistic
+! all-electron SCF does not converge for libxc meta-GGAs.
+ if(iexc == 5 .or. iexc < 0) then
+
 ! smoothing cutoffs
  nsm1 = 1
  do ii=1,mmax
@@ -195,11 +211,6 @@
    vxc(ii)=fcrossover(xcr)*vxc(ii) + (1.0d0-fcrossover(xcr))*vxcsm(ii)
   end do
 
- else if(iexc < 0) then
-   call exc_libxc_m(iexc,al,rho,tau,vxc,vtau,exca,rr,mmax)
- else
-   write(6,'(/a,i7)') 'ERROR vout_m: bad input iexc =',iexc
-   stop
  end if
 
 ! exchange-correlation total energy
