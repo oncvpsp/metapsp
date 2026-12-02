@@ -110,7 +110,12 @@
 ! and here we divide by rho again to get an LDA exc
 ! identical to the other routine...
  do ii=1,mmax
-   exc(ii) = exc(ii) / max(rho_loc(ii),1.d-20)
+! r2scanfun returns exc=0 below its density cutoff (~8e-27)
+   if (rho_loc(ii) > 0.0d0) then
+     exc(ii) = exc(ii) / rho_loc(ii)
+   else
+     exc(ii) = 0.0d0
+   end if
  end do
 
 
