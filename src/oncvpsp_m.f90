@@ -88,7 +88,7 @@
  real(dp), allocatable :: vh(:),vtau(:),voep(:),tau(:),tauc(:)
  real(dp), allocatable :: taumod(:),taumodps(:),vtaumodps(:)
  real(dp), allocatable :: vhps(:),vxcps(:),vtaups(:),rhops(:),taups(:)
- real(dp), allocatable :: rhomod(:,:),rhoae(:,:),tautae(:)
+ real(dp), allocatable :: rhomod(:,:),rhoae(:,:)
  real(dp), allocatable :: rhomodps(:),rhodiff(:),taudiff(:)
  real(dp), allocatable :: rhov(:),tauv(:)
  real(dp), allocatable :: rholoc(:),tauloc(:)
@@ -300,7 +300,7 @@
  allocate(vh(mmax),vtau(mmax),voep(mmax),tau(mmax),tauc(mmax))
  allocate(taumod(mmax),taumodps(mmax),vtaumodps(mmax))
  allocate(rhomod(mmax,5))
- allocate(rhoae(mmax,nv),rhomodps(mmax),tautae(mmax))
+ allocate(rhoae(mmax,nv),rhomodps(mmax))
  allocate(rhov(mmax),tauv(mmax))
  allocate(rhodiff(mmax),taudiff(mmax))
  allocate(vhps(mmax),vxcps(mmax),vtaups(mmax),rhops(mmax),taups(mmax))
@@ -733,8 +733,6 @@
    end if
 
    sls=ll*(ll+1)
-   tautae(:)=tautae(:) + 0.5d0*fa(nc+kk)*(((up(:)/al - uu(:))/rr(:)**2)**2 &
-&      + (sls/rr(:)**2)*(uu(:)/rr(:))**2)
 
    emax=0.75d0*et
    emin=1.25d0*et
