@@ -9,9 +9,9 @@
 F77        = /opt/homebrew/bin/gfortran
 F90        = /opt/homebrew/bin/gfortran
 FLINKER    = $(F90)
-CC         = /opt/homebrew/bin/gcc-15
-CPP        = /opt/homebrew/bin/cpp-15 -E -C
-FCCPP      = /opt/homebrew/bin/cpp-15 -E -C
+CC         = /opt/homebrew/bin/gcc-16
+CPP        = /opt/homebrew/bin/cpp-16 -E -C
+FCCPP      = /opt/homebrew/bin/cpp-16 -E -C
 
 #FCCPPFLAGS = -ansi -DLIBXC_VERSION=301  #Use this for versions <301
 #FCCPPFLAGS = -ansi -DLIBXC_VERSION=400  #Use this for versions >400
@@ -24,7 +24,7 @@ FCCPPFLAGS = -P -std=c99 -DHAVE_FC_ISO_C_BINDING=1 #-ansi
 
 #FFLAGS  = -ffpe-trap=invalid,zero,overflow -g -static
 #FFLAGS     = -O1 -funroll-loops  -g -Wall -Wextra -Wno-unused -Wsurprising -fbacktrace -ffree-line-length-0 -fcheck=all -ffpe-trap=invalid,zero,overflow,underflow -finit-real=snan
-FFLAGS     = -O3 -ffast-math -funroll-loops  -g -Wall -Wextra -Wno-unused -Wsurprising -fbacktrace -ffree-line-length-0 -fcheck=all -ffpe-trap=invalid,zero,overflow,underflow -finit-real=snan
+FFLAGS     = -O3 -ffast-math -funroll-loops  -g -Wall -Wextra -Wno-unused -Wsurprising -fbacktrace -ffree-line-length-0 -fcheck=all -ffpe-trap=invalid,zero,overflow,underflow -finit-real=snan -finit-integer=-999999999
 
 CFLAGS     = -O3		
 
@@ -37,7 +37,7 @@ LIBS = -L/Users/mverstra/CODES/LAPACK/ -llapack -lblas
 # libxc installation (version 6.x).  Comment it out to build without libxc.
 # Run "make clean" in src/ after changing this setting.
 
-LIBXC_ROOT = /Users/mverstra/CODES/LIBXC/libxc
+LIBXC_ROOT = /Users/mverstra/CODES/LIBXC/6.0.0
 
 ##### xmlf90 wxml library (bundled in src/xmlf90-wxml/) #####
 # The bundled copy is used by default. To link an external xmlf90

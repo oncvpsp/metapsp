@@ -62,12 +62,12 @@
 
  real(dp), allocatable :: rvp(:),rv(:)
  real(dp), allocatable :: vxcd(:),exca(:)
- real(dp), allocatable :: rhosm(:),tausm(:),vxcsm(:),vtausm(:)
+ real(dp), allocatable :: vxcsm(:),vtausm(:)
  real(dp), allocatable :: foutv(:),foutx(:),foutfc(:)
 
  allocate(rvp(mmax),rv(mmax))
  allocate(vxcd(mmax),exca(mmax))
- allocate(rhosm(mmax),tausm(mmax),vxcsm(mmax),vtausm(mmax))
+ allocate(vxcsm(mmax),vtausm(mmax))
  allocate(foutv(mmax),foutx(mmax),foutfc(mmax))
 ! r2scanfun (r2scanmod.F90) returns without setting exc when rho is below
 ! machine_zero**(1/3), so exca must start at zero.
@@ -198,6 +198,11 @@
    end if
  end do
 
+! gauss_smooth only sets the first nsm2+20 points; beyond them fcrossover=1
+! and the smoothed values get weight zero, but they must still be defined
+! (an undefined NaN times zero is NaN, and traps with -ffpe-trap=invalid)
+   vxcsm(:)=0.0d0
+   vtausm(:)=0.0d0
    call gauss_smooth(rr,vxc,vxcsm,nsm2+20,25)
    call gauss_smooth(rr,vtau,vtausm,nsm2+20,25)
 
@@ -245,7 +250,7 @@
 
  deallocate(rvp,rv)
  deallocate(vxcd,exca)
- deallocate(rhosm,tausm,vxcsm,vtausm)
+ deallocate(vxcsm,vtausm)
  deallocate(foutv,foutx,foutfc)
  return
 

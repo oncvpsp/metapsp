@@ -31,3 +31,8 @@ tests/data/_tmp_input
 
 # test run outputs (scripts/run_tests.sh, scripts/run_psml_libxc.sh)
 tests/run/
+
+# signalling-NaN heap debugging (scripts/debug/snan_wrap.sh)
+scripts/debug/snanheap.so
+scripts/debug/snanheap.dylib
+src/*.bin
