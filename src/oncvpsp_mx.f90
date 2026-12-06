@@ -68,7 +68,8 @@
  real(dp) :: rr1,rcmax,rlmax
  real(dp) :: sf,zz,zion,zval,etot
  real(dp) :: xx,mrho0,mtau0
- real(dp) :: epstot
+ real(dp) :: epstot,epsref
+ real(dp) :: eaeref(2)
  real(dp) :: dltetot,taupsmax,rhopsmax
 !
  real(dp) :: debl(6),ea(30),ep(6),fa(30),facnf(30,5)
@@ -224,7 +225,8 @@
 
 ! end of reading input data
 
- ncnf=0
+! test configurations were disabled (ncnf=0) in metapsp 1.0.1; they are
+! now run by run_config_m with meta-gga all-electron and pseudo atoms
  nvcnf(1)=nv
  do ii=1,nc+nv
    nacnf(ii,1)=na(ii)
@@ -825,6 +827,25 @@
  end do
 
  rho(:)=rhops(:)
+
+! loop over reference plus test atom configurations
+! (only when test configurations are given, so that outputs for ncnf=0
+! are unchanged; configuration 0, the reference, gives the reference
+! all-electron and pseudoatom total energies eaeref and epsref)
+ if(ncnf>0) then
+   eaeref(:)=0.0d0
+   epsref=0.0d0
+   do jj=1,ncnf+1
+
+     write(6,'(/a,i2)') 'Test configuration',jj-1
+
+     call run_config_m(jj,nacnf,lacnf,facnf,nc,nvcnf,rhops,taups, &
+&                      rhomod,taumod,rr,zz,mmax,mxprj,iexc,ea,eaeref,epsref, &
+&                      nproj,vpuns,lloc,vkb,evkb,srel,ircmin)
+     flush(6)
+
+   end do !jj
+ end if
 
 
  call run_plot_m(lmax,npa,epa,lloc,irc, &

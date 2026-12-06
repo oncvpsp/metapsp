@@ -26,7 +26,7 @@
 !nn  principal quantum number
 !ll  angular-momentum quantum number
 !nvkb  = number of VKB projectors to be used
-!ierr  non-zero return if error
+!ierr  non-zero return if error (3: no decaying solution inside the mesh)
 !ee  bound-state energy, input guess and output calculated value
 !emin  externally generaated estimate of lower bound for ee
 !emax  externally generaated estimate of upper bound for ee
@@ -177,7 +177,16 @@
        end if
      end do
   
-     xkap=dsqrt(sls/rr(nin)**2 + 2.0d0*(vloc(nin)-ee))
+! no decaying solution at nin: the state is not bound within the mesh
+! (e.g. a weakly-bound excited state in a test configuration, whose
+! classical turning point is near the end of the mesh). Return with an
+! error instead of taking the square root of a negative number.
+     xkap=sls/rr(nin)**2 + 2.0d0*(vloc(nin)-ee)
+     if(xkap<=0.0d0) then
+       ierr=3
+       exit
+     end if
+     xkap=dsqrt(dmax1(xkap,1.0d-30))
   
      do ii=nin,nin+4
        uu(ii)=exp(-xkap*(rr(ii)-rr(nin)))
