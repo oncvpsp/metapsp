@@ -1289,17 +1289,23 @@ subroutine get_psml_options(write_wfns,check_interp,relat_output_spec)
 
 end subroutine get_psml_options
 
-subroutine get_ec_hints(cvgplt) 
+subroutine get_ec_hints(cvgplt,mxprj,lmax)
 ! Find cutoff hints 'a la pseudo-dojo (ppgen starting point)'
-  real(dp), intent(in) :: cvgplt(2,7,2,4)
+! cvgplt(1:2,i,iprj,l+1): cutoff (Ha) and energy error of convergence level i
+! for projector iprj of angular momentum l, as allocated by oncvpsp_m
+! (2,7,mxprj,4).  The dummy used to be declared cvgplt(2,7,2,4): with
+! mxprj = 5 the l > 0 slices then pointed at the wrong (mostly unused)
+! projector entries, so the hints missed the l > 0 channels.
+  integer, intent(in)  :: mxprj, lmax
+  real(dp), intent(in) :: cvgplt(2,7,mxprj,4)
 
   integer :: i
-  
-    ! Take the maxima over angular momenta; nearest integer
+
+    ! Take the maxima over angular momenta (first projector); nearest integer
   do i = 1, 7
-     ec_hint(i) = hint_t(cvgplt(2,i,1,1),nint(maxval(cvgplt(1,i,1,:))))
+     ec_hint(i) = hint_t(cvgplt(2,i,1,1),nint(maxval(cvgplt(1,i,1,1:min(lmax+1,4)))))
   enddo
-  
+
 end subroutine get_ec_hints
 
 end module m_psmlout

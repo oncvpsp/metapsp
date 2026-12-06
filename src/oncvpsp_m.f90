@@ -498,7 +498,7 @@
 &                      rr,vfull,vtau,uu,up,zz,mmax,mch,srel,ircmin)
          if(ierr /= 0) then
             write(6,'(/a,3i4)') 'oncvpsp-530: lschfb convergence ERROR n,l,iter=', &
-&           na(ii),la(ii),it
+&           na(kk),la(kk),it
            stop
          end if
          epa(iprj,l1)=ea(kk)
@@ -604,8 +604,12 @@
 
  rhodiff(:)=0.0d0
  taudiff(:)=0.0d0
+! crossover from (rho-rhops, tau-taups) for r<rcmax to the AE core (rhoc, tauc)
+! for r>1.6 rcmax, centred at 1.3 rcmax: xx=1 at rcmax, xx=-1 at 1.6 rcmax.
+! (Was (1.3d0*rr(ircmax)-rr(ii))/0.3d0*rr(ircmax), which Fortran parses as
+! ((1.3 rcmax - r)/0.3)*rcmax: half-width 0.3/rcmax instead of 0.3 rcmax.)
  do ii=1,mmax
-   xx=(1.3d0*rr(ircmax)-rr(ii))/0.3d0*rr(ircmax)
+   xx=(1.3d0*rr(ircmax)-rr(ii))/(0.3d0*rr(ircmax))
    rhodiff(ii)= fcrossover(xx)*(rho(ii)-rhops(ii)) + fcrossover(-xx)*rhoc(ii)
    taudiff(ii)= fcrossover(xx)*(tau(ii)-taups(ii)) + fcrossover(-xx)*tauc(ii)
  end do
@@ -730,7 +734,7 @@
 &                rr,vfull,vtau,uu,up,zz,mmax,mch,srel,ircmin)
    if(ierr /= 0) then
      write(6,'(/a,3i4)') 'oncvpsp-768: lschfb_m convergence ERROR n,l,iter=', &
-&           na(ii),la(ii),it
+&           na(nc+kk),la(nc+kk),it
      stop
    end if
 
@@ -885,7 +889,7 @@
 
    write(6,'(/a)',advance="no") '<?xml version="1.0" encoding="UTF-8" ?>'
 
-   call get_ec_hints(cvgplt)
+   call get_ec_hints(cvgplt,mxprj,lmax)
 
    call psmlout(lmax,lloc,rc,vkb,evkb,nproj,rr,vpuns,rho,rhomod, &
 &               taups,taumod, &

@@ -62,6 +62,7 @@
  real(dp) :: aei,aeo,aii,aio,als,cn !functions in aeo.f90
 !real(dp) :: aeo, aio, als, cn
  real(dp) :: fss, tfss, gamma, ro, xx, ff, rcmin
+ real(dp) :: a1
  real(dp) :: sls, sn, uout, upout
  integer :: ii, it,node
 
@@ -85,11 +86,26 @@
  end if
 
 
- if(ll==0) gamma=sqrt(1.0d0-fss*zz**2)
- if(ll>0) gamma=(ll*sqrt(ll**2-fss*zz**2) &
-& +(ll+1)*sqrt((ll+1)**2-fss*zz**2))/(2*ll+1)
+! max(.,0): with -O3 -ffast-math the l>0 expression may be evaluated
+! speculatively for l=0, and sqrt(<0) then trips the invalid-FPE trap
+! (arguments are positive whenever the result is used: no change)
+ if(ll==0) gamma=sqrt(max(1.0d0-fss*zz**2,0.0d0))
+ if(ll>0) gamma=(ll*sqrt(max(ll**2-fss*zz**2,0.0d0)) &
+& +(ll+1)*sqrt(max((ll+1)**2-fss*zz**2,0.0d0)))/(2*ll+1)
 
  sls=ll*(ll+1)
+
+! NR series start (not used in the SR case, whose start is unchanged).
+! In the NR limit (fss=1e-24) the j-averaged gamma above tends to
+! (2l^2+2l+1)/(2l+1), which differs from the NR exponent l+1 for l>0:
+! use l+1.  Next term of the regular solution u = r^(l+1) (1 + a1 r) of
+!   1/2 P (u''-l(l+1)u/r^2) + 1/2 P' (u'-u/r) + (E-v) u = 0,
+!   P = 1+vtau = P0 + P1 r + ...,  v = -Z/r + v0 + ...
+! (order r^l):  a1 = -(Z + P1 l/2)/(P0 (l+1)).  The former start
+! r - Z r^2 (l=0) and r^gamma (l>0) is exact only for vtau(0)=0, l=0.
+! Same start as dmg_integrate_out (NR branch) on branch relativistic-mgga.
+ if(.not. srel) gamma=ll+1.0d0
+ a1=-(zz+0.5d0*ll*(vtau(2)-vtau(1))/(rr(2)-rr(1)))/((1.0d0+vtau(1))*(ll+1))
 
 ! null arrays to remove leftover garbage
 
@@ -169,7 +185,10 @@
 
 ! start wavefunction with series
    do ii=1,4
-    if(ll==0) then
+    if(.not. srel) then
+     uu(ii)=rr(ii)**(ll+1)*(1.0d0+a1*rr(ii))
+     up(ii)=al*rr(ii)**(ll+1)*((ll+1)+(ll+2)*a1*rr(ii))
+    else if(ll==0) then
      uu(ii)=rr(ii)**gamma - zz*rr(ii)**2
      up(ii)=al*gamma*rr(ii)**gamma - 2.0d0*al*zz*rr(ii)**2
     else
