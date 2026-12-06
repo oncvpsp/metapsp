@@ -6844,8 +6844,8 @@ END_GNU
 <pseudo-atom-spec atomic-label="Ca" atomic-number="20." z-pseudo="10."
  flavor="Hamann`s oncvpsp" relativity="no" spin-dft="no" core-corrections="yes"
  meta-gga="yes">
-<annotation pseudo-energy="-17.7146958061" cutoff_hint_low="30"
- cutoff_hint_normal="34" cutoff_hint_high="52" />
+<annotation pseudo-energy="-17.7146958061" cutoff_hint_low="32"
+ cutoff_hint_normal="34" cutoff_hint_high="36" />
 <exchange-correlation>
 <annotation oncvpsp-xc-code="5" oncvpsp-xc-type="METAGGA -- Perdew" />
 <libxc-info number-of-functionals="2">

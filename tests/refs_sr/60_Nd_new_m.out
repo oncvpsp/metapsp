@@ -8800,8 +8800,8 @@ END_GNU
 <pseudo-atom-spec atomic-label="Nd" atomic-number="60" z-pseudo="11"
  flavor="Hamann`s oncvpsp" relativity="scalar" spin-dft="no"
  core-corrections="yes" meta-gga="yes">
-<annotation pseudo-energy="-17.1253518330" cutoff_hint_low="25"
- cutoff_hint_normal="36" cutoff_hint_high="57" />
+<annotation pseudo-energy="-17.1253518330" cutoff_hint_low="19"
+ cutoff_hint_normal="20" cutoff_hint_high="22" />
 <exchange-correlation>
 <annotation oncvpsp-xc-code="5" oncvpsp-xc-type="METAGGA -- Perdew" />
 <libxc-info number-of-functionals="2">

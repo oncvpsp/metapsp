@@ -868,7 +868,7 @@
 
    write(6,'(/a)',advance="no") '<?xml version="1.0" encoding="UTF-8" ?>'
 
-   call get_ec_hints(cvgplt)
+   call get_ec_hints(cvgplt,mxprj,lmax)
 
    call psmlout(lmax,lloc,rc,vkb,evkb,nproj,rr,vpuns,rho,rhomod, &
 &               taups,taumod, &
