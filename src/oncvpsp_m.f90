@@ -778,7 +778,7 @@
  
  sf=0.0d0
 
- call vout_m(0,rhops,taumodps,vhps,vxcps,vtaumodps,zval,sf,eeel,eexc,etot, &
+ call vout_m(0,rhops,taumodps,vhps,vxcps,vtaumodps,0.0d0,zval,eeel,eexc,etot, &
 &                rr,mmax,iexc)
  work(:)=0.0d0
  call vout_m(1,rhomodps,taumodps,work,vxcps,vtaumodps,zval,sf,eeel,eexc,etot, &
