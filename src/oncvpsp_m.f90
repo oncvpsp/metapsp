@@ -496,7 +496,7 @@
 &                      rr,vfull,vtau,uu,up,zz,mmax,mch,srel,ircmin)
          if(ierr /= 0) then
             write(6,'(/a,3i4)') 'oncvpsp-530: lschfb convergence ERROR n,l,iter=', &
-&           na(ii),la(ii),it
+&           na(kk),la(kk),it
            stop
          end if
          epa(iprj,l1)=ea(kk)
@@ -728,7 +728,7 @@
 &                rr,vfull,vtau,uu,up,zz,mmax,mch,srel,ircmin)
    if(ierr /= 0) then
      write(6,'(/a,3i4)') 'oncvpsp-768: lschfb_m convergence ERROR n,l,iter=', &
-&           na(ii),la(ii),it
+&           na(nc+kk),la(nc+kk),it
      stop
    end if
 
