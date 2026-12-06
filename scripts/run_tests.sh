@@ -14,10 +14,19 @@
 # Usage: sh scripts/run_tests.sh   (from any directory; needs src/oncvpspm.x)
 # NPROC sets the number of runs done in parallel (default 4).
 # Outputs are left in tests/run/nonrel and tests/run/scalarrel.
+#
+# sh scripts/run_tests.sh cnf  runs instead the inputs with test
+# configurations (transferability tests) that have a reference output in
+# tests/refs_cnf and tests/refs_sr_cnf; outputs go to tests/run_cnf. In
+# addition to the checks above, each test configuration must give output
+# (no "WARNING no output for configuration"), and its all-electron and
+# pseudoatom total energies (AE_tst, PS_tst) must agree with the reference
+# to TOL_CNF (relative).
 
 TOL=1.0e-7
 TOL_EV=1.0e-6     # eigenvalues printed with 7 significant digits
 TOL_EB=2.0e-6     # ghost-test energies printed with 6 decimals
+TOL_CNF=1.0e-7    # test-configuration total energies (9 significant digits)
 
 # prints: pseudoatom total energy, highest valence eigenvalue (last row of the
 # "n l MGGA eval <|KE,VLOC,VKB|> delta" table) and E Basis Diag. of the
@@ -41,16 +50,30 @@ close() {
             exit !(d<=t*s) }'
 }
 
+# cnfe FILE: prints the AE_tst and PS_tst energies of all test configurations
+cnfe() {
+  awk '/AE_ref=/ && !tb { printf " %s", $4 } /PS_ref=/ { printf " %s", $4 }
+       /tau-based kinetic/ { tb=1; next } tb && /AE_ref=/ { tb=0 }
+       /PSP excitation error/ { tb=0 }' "$1" | tr D E
+}
+
 TESTDIR=$(cd "$(dirname "$0")/../tests" && pwd)
 EXE=$TESTDIR/../src/oncvpspm.x
 NPROC=${NPROC:-4}
+
+# test suite: default, or "cnf" for the inputs with test configurations
+SUITE=default
+if [ "$1" = cnf ]; then SUITE=cnf; shift; fi
+if [ "$1" = __run ] && [ "$4" = cnf ]; then SUITE=cnf; fi
+RUNTOP=$TESTDIR/run; REFNR=refs; REFSR=refs_sr
+if [ $SUITE = cnf ]; then RUNTOP=$TESTDIR/run_cnf; REFNR=refs_cnf; REFSR=refs_sr_cnf; fi
 
 # one run, called back through xargs as  sh run_tests.sh __run MODE NAME;
 # the result is written to <rundir>/<name>_m.result
 if [ "$1" = __run ]; then
   mode=$2; name=$3
-  rundir=$TESTDIR/run/$mode
-  refdir=$TESTDIR/refs; [ $mode = scalarrel ] && refdir=$TESTDIR/refs_sr
+  rundir=$RUNTOP/$mode
+  refdir=$TESTDIR/$REFNR; [ $mode = scalarrel ] && refdir=$TESTDIR/$REFSR
   ref=$refdir/${name}_m.out
   out=$rundir/${name}_m.out
   cp "$TESTDIR/data/$name.dat" "$rundir/"
@@ -75,10 +98,29 @@ if [ "$1" = __run ]; then
   close $ev_out $ev_ref $TOL_EV abs || msg="$msg eval($ev_out vs ref $ev_ref)"
   close $eb_out $eb_ref $TOL_EB abs || msg="$msg Ebasis($eb_out vs ref $eb_ref)"
 
+  if [ $SUITE = cnf ]; then
+    grep -q "WARNING no output for configuration" "$out" \
+      && msg="$msg test-configuration-failed"
+    c_out=$(cnfe "$out"); c_ref=$(cnfe "$ref")
+    set -- $c_ref; n_ref=$#
+    set -- $c_out; n_out=$#
+    if [ $n_out -ne $n_ref ] || [ $n_ref -eq 0 ]; then
+      msg="$msg cnf-count($n_out vs ref $n_ref)"
+    else
+      i=0
+      for r in $c_ref; do
+        i=$((i+1)); eval "o=\${$i}"
+        close $o $r $TOL_CNF rel || msg="$msg cnfE[$i]($o vs ref $r)"
+      done
+    fi
+    ncnf_ok=$((n_ref/2))
+  fi
+
   {
     if [ -z "$msg" ]; then
       printf "ok    %-9s %-12s Etot=%s Epseudo=%s eval=%s Ebasis=%s\n" \
         $mode $name "$e_out" $ep_out $ev_out $eb_out
+      [ $SUITE = cnf ] && printf "      %d test configurations (incl. reference) agree\n" $ncnf_ok
     else
       printf "FAIL  %-9s %-12s%s\n" $mode $name "$msg"
       grep ERROR "$out" | head -3
@@ -92,23 +134,23 @@ fi
 for mode in nonrel scalarrel; do
   # NB: do not name a directory "sr": on case-insensitive file systems it
   # matches the "SR" flag file that switches on the scalar-relativistic mode.
-  rundir=$TESTDIR/run/$mode
+  rundir=$RUNTOP/$mode
   mkdir -p "$rundir" || exit 1
   rm -f "$rundir"/*_m.result "$rundir/SR"
   [ $mode = scalarrel ] && echo SR > "$rundir/SR"
 done
 
 for mode in nonrel scalarrel; do
-  refdir=$TESTDIR/refs; [ $mode = scalarrel ] && refdir=$TESTDIR/refs_sr
+  refdir=$TESTDIR/$REFNR; [ $mode = scalarrel ] && refdir=$TESTDIR/$REFSR
   for ref in "$refdir"/*_m.out; do
-    [ -f "$ref" ] && echo "$mode $(basename "$ref" _m.out)"
+    [ -f "$ref" ] && echo "$mode $(basename "$ref" _m.out) $SUITE"
   done
-done | xargs -n 2 -P "$NPROC" sh "$0" __run
+done | xargs -n 3 -P "$NPROC" sh "$0" __run
 
 nfail=0
 for mode in nonrel scalarrel; do
-  rundir=$TESTDIR/run/$mode
-  refdir=$TESTDIR/refs; [ $mode = scalarrel ] && refdir=$TESTDIR/refs_sr
+  rundir=$RUNTOP/$mode
+  refdir=$TESTDIR/$REFNR; [ $mode = scalarrel ] && refdir=$TESTDIR/$REFSR
   for ref in "$refdir"/*_m.out; do
     [ -f "$ref" ] || continue
     res=$rundir/$(basename "$ref" _m.out)_m.result

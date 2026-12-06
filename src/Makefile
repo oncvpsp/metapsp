@@ -43,7 +43,7 @@ OBJS_ALLM =	globalmath_loc.o r2scanmod.o derivs.o \
 		pspot_m.o rtloc_m.o run_diag_m.o excr2scan01_m.o upfout_m.o \
 		run_optimize_m.o run_phsft_m.o run_plot_m.o run_vkb_m.o \
 		sratom_m.o vkboutwf_m.o vkbphsft_m.o vout_m.o wellstate_m.o \
-		run_ghosts_m.o lschpsbar_m.o
+		run_ghosts_m.o lschpsbar_m.o psatom_m.o run_config_m.o
 
 OBJS_ALL =	aeo.o check_data.o const_basis.o dpnint.o \
 		eresid.o exchdl.o exc_off_pbe.f excpzca.o excwig.o \

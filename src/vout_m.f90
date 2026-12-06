@@ -28,8 +28,13 @@
 !vo  hartree potential
 !vxc  output exchange-correlation potential
 !vtau  dexc/dtau for meta-gga
-!zz  atomic number (or pseudo)
-!sf  electron number
+!zz  nuclear charge included in vh (atomic number; 0 for pseudo-valence
+!    Hartree potential only)
+!sf  electron number (charge of rho)
+!    mode 0: vh = -zz/r + Hartree potential of rho, i.e. r*vh -> sf-zz at
+!    large r.  (Before the test configurations were enabled this was zz-sf,
+!    which is the same for the neutral reference atoms but has the wrong
+!    sign for ions; the pseudo-valence calls now pass zz=0, sf=zval.)
 !eeel  electron-electron interaction energy
 !eexc  exchange-correlation total energy
 !rr  log radial mesh
@@ -125,9 +130,9 @@
    rvp(ii)=rho(ii)*al*rr(ii)**3
  end do
 
- rv(mmax)=zz-sf
- rv(mmax-1)=zz-sf
- rv(mmax-2)=zz-sf
+ rv(mmax)=sf-zz
+ rv(mmax-1)=sf-zz
+ rv(mmax-2)=sf-zz
 
  do ii=mmax-2,2,-1
    rv(ii-1)=rv(ii)+aii(rvp,ii)
