@@ -226,10 +226,12 @@ vo(:)=vh(:) + vxc(:)
    vitau(:)=bl*votau(:)+(1.0d0-bl)*vitau(:)
 
 
-   if(it==600 .and. .not. convg) then
-     write(6,'(/a)') 'sratom_m: WARNING failed to converge'
-   end if
  end do !it
+
+! (the test was it==600 inside the loop, unreachable since the loop runs to 100)
+ if(.not. convg) then
+   write(6,'(/a)') 'sratom_m: WARNING failed to converge'
+ end if
 
  dltetot=etot-etot0
 
