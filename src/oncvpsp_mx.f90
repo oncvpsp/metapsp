@@ -868,7 +868,12 @@
 
  if(trim(psfile)=='none') stop
 
- if(trim(psfile)=='psp8') then
+!psfile = all: psp8 and upf (no psml output in oncvpspmx)
+ if(trim(psfile)=='all') then
+   write(6,'(/a)') 'NOTE: psfile = all writes psp8 and upf; oncvpspmx has no psml output'
+ end if
+
+ if(trim(psfile)=='psp8' .or. trim(psfile)=='all') then
 
   rhomod(:,4)=taups(:)
   rhomod(:,5)=taumod(:)
@@ -879,7 +884,7 @@
 &             epsh1,epsh2,depsh,rlmax,psfile)
  end if
 
- if(trim(psfile)=='upf') then
+ if(trim(psfile)=='upf' .or. trim(psfile)=='all') then
   call upfout_m(lmax,lloc,rc,vkb,evkb,nproj,rr,vpuns,rho,rhomod, &
 &             taups,taumod, &
 &             zz,zion,mmax,mxprj,iexc,icmod,nrl,drl,atsym,epstot, &
