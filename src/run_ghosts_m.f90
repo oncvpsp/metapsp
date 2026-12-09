@@ -57,9 +57,12 @@
 !mmax  size of radial grid
 !mxprj  dimension of number of projectors
 
+ use, intrinsic :: ieee_exceptions, only : ieee_get_halting_mode, &
+&    ieee_set_halting_mode, ieee_set_flag, ieee_underflow
  implicit none
  integer, parameter :: dp=kind(1.0d0)
  real(dp), parameter :: pi=3.141592653589793238462643383279502884197_dp
+ logical :: uf_halt
 
 !Input variables
  integer :: nc,nv,lmax,lloc,mmax,mxprj
@@ -176,7 +179,18 @@
 
 !      SUBROUTINE DSYEV( JOBZ, UPLO, N, A, LDA, W, WORK, LWORK, INFO )
 
+! Underflow halting is suspended around dsyev: Apple Accelerate's DSCAL
+! (DSYTRD -> DLARFG) multiplies both lanes of a SIMD register of which only one
+! was loaded when a column is not 16-byte aligned (odd lda = nbmax), and the
+! discarded product can underflow and trap (SIGILL on arm64 with the
+! -ffpe-trap=...,underflow build flags).  The result is unaffected (checked
+! bit-identical against a standalone dsyev of the same matrix, which raises no
+! underflow).  The flag is cleared before halting is restored.
+     call ieee_get_halting_mode(ieee_underflow, uf_halt)
+     call ieee_set_halting_mode(ieee_underflow, .false.)
      call dsyev( 'V', 'U', nbas, hmat, nbmax, hmev, work, lwork, info )
+     call ieee_set_flag(ieee_underflow, .false.)
+     call ieee_set_halting_mode(ieee_underflow, uf_halt)
      if(info .ne. 0) then
       write(6,'(a,i4)') 'run_ghosts: hamiltonian matrix eigenvalue ERROR, &
 &          info=',info
