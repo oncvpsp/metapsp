@@ -101,7 +101,7 @@ and notes each file in the output ("psp8 file written: ..."); `runm.sh` and
 standard output as before, between "Begin PSPCODE8" or "Begin PSP_UPF" and
 "END_PSP" (PSML: from "<?xml" to "</psml>"), and `extract.sh` extracts them
 from there.  The plotting data are saved in the `<prefix>_m.out` file.  A copy of the input data is also
-saved at the head of the `<prefix>.out` file. The remaining text above the
+saved at the head of the `<prefix>_m.out` file. The remaining text above the
 "DATA FOR PLOTTING" line reports a variety of consistency checks, information
 about the pseudo wave functions, diagnostic checks, and convergence
 information (now also plotted).
