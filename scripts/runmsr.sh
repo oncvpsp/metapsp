@@ -17,8 +17,9 @@ TEMP=$$.tmp
 
 echo 'SR' >SR
 
-$PREFIX/src/oncvpspm.x <$INFILE >$OUTFILE  #Edit if your executable is
-                                            #in another directory
+# -o: the pseudopotential files go to $1_m.psp8, $1_m.upf, $1_m.psml
+$PREFIX/src/oncvpspm.x -o $1_m <$INFILE >$OUTFILE  #Edit if your executable is
+                                                  #in another directory
 
 rm SR
 

@@ -45,7 +45,8 @@ OBJS_ALLM =	globalmath_loc.o r2scanmod.o derivs.o \
 		sratom_m.o vkboutwf_m.o vkbphsft_m.o vout_m.o wellstate_m.o \
 		run_ghosts_m.o lschpsbar_m.o psatom_m.o run_config_m.o
 
-OBJS_ALL =	aeo.o check_data.o const_basis.o dpnint.o \
+OBJS_ALL =	m_getopts.o m_pspfiles.o \
+		aeo.o check_data.o const_basis.o dpnint.o \
 		eresid.o exchdl.o exc_off_pbe.f excpzca.o excwig.o \
 		fpovlp.o linout.o lschfb.o \
 		optimize.o \
@@ -57,7 +58,7 @@ OBJS_M =	oncvpsp_m.o
 
 OBJS_MX =	oncvpsp_mx.o
 
-OBJS_PSML = 	m_getopts.o m_uuid.o m_psmlout_m.o
+OBJS_PSML = 	m_uuid.o m_psmlout_m.o
 
 
 OBJS_OPSPM =	$(OBJS_ALL) $(OBJS_ALLM) $(OBJS_PSML) $(OBJS_M)
@@ -87,6 +88,10 @@ endif
 # This file might need to be compiled without optimization
 #
 exc_off_pbe.o: FFLAGS=$(FFLAGS_NOCHECKS)
+
+# -o <radix>: separate pseudopotential files (m_pspfiles)
+m_pspfiles.o: m_getopts.o
+linout.o upfout_m.o m_psmlout_m.o oncvpsp_m.o oncvpsp_mx.o: m_pspfiles.o
 
 # Clear the default suffix list first: otherwise make's built-in Modula-2
 # rule (.mod.o) takes a Fortran module file such as r2scanmod.mod as the

@@ -54,7 +54,11 @@
 !  epsh1,epsh2,depsh,rlmax,psfile
 !psfile  should be 'psp8' or 'both'
 
+ use m_pspfiles, only : psp_open, psp_close
+
  implicit none
+
+ integer :: lun   ! psp file unit (m_pspfiles: 6 without -o)
  integer, parameter :: dp=kind(1.0d0)
 
 !Input variables
@@ -156,35 +160,36 @@
    write(pspd(3),'(i2)') ii
  end if
 
- write(6,'(/a)') 'Begin PSPCODE8'
- write(6,'(3a,4f10.5)') atsym,'    ONCVPSP-4.0.1' &
+ call psp_open('psp8',lun)
+ if(lun==6) write(6,'(/a)') 'Begin PSPCODE8'
+ write(lun,'(3a,4f10.5)') atsym,'    ONCVPSP-4.0.1' &
 &  ,'  r_core=',(rc(l1),l1=1,lmax+1)
- write(6,'(2f12.4, 5a)') zz,zion, '      ', pspd,  &
+ write(lun,'(2f12.4, 5a)') zz,zion, '      ', pspd,  &
 &  '    zatom,zion,pspd'
- write(6,'(i6,i8,i4,3i6, a)') 8, ixc_abinit,lmax,lloc, &
+ write(lun,'(i6,i8,i4,3i6, a)') 8, ixc_abinit,lmax,lloc, &
 &  nrl, 0, '    pspcod,pspxc,lmax,lloc,mmax,r2well'
- write(6,'(3f12.8, a)') rl(nrl),fcfact, 0.0,  &
+ write(lun,'(3f12.8, a)') rl(nrl),fcfact, 0.0,  &
 &  '    rchrg fchrg qchrg'
- write(6,'(5i6, a)') (nproj(l1),l1=1,5),  &
+ write(lun,'(5i6, a)') (nproj(l1),l1=1,5),  &
 &  '    nproj'
- write(6,'(2i6, a)') 1,1, &
+ write(lun,'(2i6, a)') 1,1, &
 &  '           extension_switch'
 
 ! write the VKB projectors and the local potential
  do l1=1,max(lmax+1,lloc+1)
    ll=l1-1
    if(ll==lloc) then
-     write(6,'(i4)') ll
+     write(lun,'(i4)') ll
      do ii = 1,nrl
-       write(6,'(i6,1p,2e21.13)') ii,rl(ii),vpl(ii,l1)
+       write(lun,'(i6,1p,2e21.13)') ii,rl(ii),vpl(ii,l1)
      end do
    else if(nproj(l1)>0) then
-     write(6,'(i4,23x,1p,6e21.13)') ll,(evkb(jj,l1),jj=1,nproj(l1))
+     write(lun,'(i4,23x,1p,6e21.13)') ll,(evkb(jj,l1),jj=1,nproj(l1))
      do ii = 1,nrl
        if(rl(ii)<=rc(l1)+2.0d0*drl) then
-         write(6,'(i6,1p,6e21.13)') ii,rl(ii),(vkbl(ii,jj,l1),jj=1,nproj(l1))
+         write(lun,'(i6,1p,6e21.13)') ii,rl(ii),(vkbl(ii,jj,l1),jj=1,nproj(l1))
        else
-         write(6,'(i6,f6.2,6f4.0)') ii,rl(ii),(vkbl(ii,jj,l1),jj=1,nproj(l1))
+         write(lun,'(i6,f6.2,6f4.0)') ii,rl(ii),(vkbl(ii,jj,l1),jj=1,nproj(l1))
        end if
      end do
    endif
@@ -194,81 +199,82 @@
 ! write the model core charge if called for
  if(fcfact>0.0d0) then
    do ii=1,nrl
-     write(6,'(i6,1p,6e21.13)') ii,rl(ii),  &
+     write(lun,'(i6,1p,6e21.13)') ii,rl(ii),  &
 &      (rhomodl(ii,jj),jj=1,5)
    end do
  end if
 
 ! write pseudo valence, all-electron valence and all-electron core charges
  do ii=1,nrl
-   write(6,'(i6,1p,4e21.13)') ii,rl(ii),rhol(ii),rhovl(ii),rhocl(ii)
+   write(lun,'(i6,1p,4e21.13)') ii,rl(ii),rhol(ii),rhovl(ii),rhocl(ii)
  end do
 
- write(6,'(a)') '<INPUT>'
- write(6,'(a/a/a/a)') &
+ write(lun,'(a)') '<INPUT>'
+ write(lun,'(a/a/a/a)') &
 &    '#', &
 &    '#ONCVPSP  (Optimized Norm-Conservinng Vanderbilt PSeudopotential)', &
 &    '#scalar-relativistic version 4.0.1 06/04/2019', &
 &    '#'
 
- write(6,'(a/a/a/a)') &
+ write(lun,'(a/a/a/a)') &
 &    '#While it is not required under the terms of the GNU GPL, it is',&
 &    '#suggested that you cite D. R. Hamann, Phys. Rev. B 88, 085117 (2013)', &
 &    '#in any publication utilizing these pseudopotentials.', &
 &    '#'
 
- write(6,'(a)') '# ATOM AND REFERENCE CONFIGURATION'
- write(6,'(a)') '# atsym  z   nc   nv     iexc    psfile'
- write(6,'(a,a,f6.2,2i5,i8,2a)') '  ',trim(atsym),zz,nc,nv,iexc, &
+ write(lun,'(a)') '# ATOM AND REFERENCE CONFIGURATION'
+ write(lun,'(a)') '# atsym  z   nc   nv     iexc    psfile'
+ write(lun,'(a,a,f6.2,2i5,i8,2a)') '  ',trim(atsym),zz,nc,nv,iexc, &
 &      '      ',trim(psfile)
- write(6,'(a/a)') '#','#   n    l    f'
+ write(lun,'(a/a)') '#','#   n    l    f'
  do ii=1,nc+nv
-   write(6,'(2i5,f8.2)') na(ii),la(ii),fa(ii)
+   write(lun,'(2i5,f8.2)') na(ii),la(ii),fa(ii)
  end do
 
- write(6,'(a/a/a)') '#','# PSEUDOPOTENTIAL AND OPTIMIZATION','# lmax'
- write(6,'(i5)')  lmax
- write(6,'(a/a)') '#','#   l,   rc,      ep,       ncon, nbas, qcut'
+ write(lun,'(a/a/a)') '#','# PSEUDOPOTENTIAL AND OPTIMIZATION','# lmax'
+ write(lun,'(i5)')  lmax
+ write(lun,'(a/a)') '#','#   l,   rc,      ep,       ncon, nbas, qcut'
  do l1=1,lmax+1
-   write(6,'(i5,2f10.5,2i5,f10.5)') l1-1,rc0(l1),ep(l1),ncon(l1),&
+   write(lun,'(i5,2f10.5,2i5,f10.5)') l1-1,rc0(l1),ep(l1),ncon(l1),&
 &        nbas(l1),qcut(l1)
  end do
 
- write(6,'(a/a/a,a)') '#','# LOCAL POTENTIAL','# lloc, lpopt,  rc(5),', &
+ write(lun,'(a/a/a,a)') '#','# LOCAL POTENTIAL','# lloc, lpopt,  rc(5),', &
 &      '   dvloc0'
- write(6,'(2i5,f10.5,a,f10.5)') lloc,lpopt,rc0(5),'   ',dvloc0
+ write(lun,'(2i5,f10.5,a,f10.5)') lloc,lpopt,rc0(5),'   ',dvloc0
 
- write(6,'(a/a/a)') '#','# VANDERBILT-KLEINMAN-BYLANDER PROJECTORs', &
+ write(lun,'(a/a/a)') '#','# VANDERBILT-KLEINMAN-BYLANDER PROJECTORs', &
 &      '# l, nproj, debl'
  do l1=1,lmax+1
-   write(6,'(2i5,f10.5)') l1-1,nproj(l1),debl(l1)
+   write(lun,'(2i5,f10.5)') l1-1,nproj(l1),debl(l1)
  end do
 
- write(6,'(a/a/a)') '#','# MODEL CORE CHARGE', &
+ write(lun,'(a/a/a)') '#','# MODEL CORE CHARGE', &
 &      '# icmod, fcfact, rcfact'
- write(6,'(i5,2f10.5)') icmod,fcfact,rcfact
+ write(lun,'(i5,2f10.5)') icmod,fcfact,rcfact
 
- write(6,'(a/a/a)') '#','# LOG DERIVATIVE ANALYSIS', &
+ write(lun,'(a/a/a)') '#','# LOG DERIVATIVE ANALYSIS', &
 &      '# epsh1, epsh2, depsh'
- write(6,'(3f8.2)') epsh1,epsh2,depsh
+ write(lun,'(3f8.2)') epsh1,epsh2,depsh
 
- write(6,'(a/a/a)') '#','# OUTPUT GRID','# rlmax, drl'
- write(6,'(2f8.2)') rlmax,drl
+ write(lun,'(a/a/a)') '#','# OUTPUT GRID','# rlmax, drl'
+ write(lun,'(2f8.2)') rlmax,drl
 
- write(6,'(a/a/a)') '#','# TEST CONFIGURATIONS','# ncnf'
- write(6,'(i5)') ncnf
- write(6,'(a/a)') '# nvcnf','#   n    l    f'
+ write(lun,'(a/a/a)') '#','# TEST CONFIGURATIONS','# ncnf'
+ write(lun,'(i5)') ncnf
+ write(lun,'(a/a)') '# nvcnf','#   n    l    f'
  do jj=2,ncnf+1
-   write(6,'(i5)') nvcnf(jj)
+   write(lun,'(i5)') nvcnf(jj)
    do ii=nc+1,nc+nvcnf(jj)
-     write(6,'(2i5,f8.2)') nacnf(ii,jj),lacnf(ii,jj),facnf(ii,jj)
+     write(lun,'(2i5,f8.2)') nacnf(ii,jj),lacnf(ii,jj),facnf(ii,jj)
    end do
-   write(6,'(a)') '#'
+   write(lun,'(a)') '#'
  end do
 
 ! write termination signal
- write(6,'(a)')'</INPUT>'
- write(6,'(/a)') 'END_PSP'
+ write(lun,'(a)')'</INPUT>'
+ if(lun==6) write(6,'(/a)') 'END_PSP'
+ call psp_close('psp8',lun)
   
  deallocate(rhol,rl,vkbl,vpl,rhomodl,rhovl,rhocl)
 

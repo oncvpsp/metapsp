@@ -22,11 +22,22 @@
 # (no "WARNING no output for configuration"), and its all-electron and
 # pseudoatom total energies (AE_tst, PS_tst) must agree with the reference
 # to TOL_CNF (relative).
+#
+# The programs run with -o <name>_m, so the pseudopotential files are written to
+# <name>_m.psp8, <name>_m.upf, <name>_m.psml.  Where the reference directory has
+# <name>_m.psp8 or <name>_m.upf, every number of the new file must agree with it
+# to TOL_PSP (absolute or relative; the generation dates are skipped), the
+# values at r = 0 to TOL_PSP0 (they are extrapolated to the origin, which
+# amplifies the rounding differences between platforms); where it
+# has <name>_m.psml, a complete PSML file must be written (not compared: it holds
+# a date and a random uuid).
 
 TOL=1.0e-7
 TOL_EV=1.0e-6     # eigenvalues printed with 7 significant digits
 TOL_EB=2.0e-6     # ghost-test energies printed with 6 decimals
 TOL_CNF=1.0e-7    # test-configuration total energies (9 significant digits)
+TOL_PSP=1.0e-6    # psp8/UPF files, every value: abs or rel
+TOL_PSP0=1.0e-4   # psp8/UPF files, values at r = 0 (extrapolated): abs or rel
 
 # prints: pseudoatom total energy, highest valence eigenvalue (last row of the
 # "n l MGGA eval <|KE,VLOC,VKB|> delta" table) and E Basis Diag. of the
@@ -40,6 +51,31 @@ diag() {
        g==1 && /Testing for highly-localized/ { g=0 }
        g==1 && NF==5 { eb=$4 }
        END { print (ep==""?"-":ep), (ev==""?"-":ev), (eb==""?"-":eb) }' "$1" | tr D E
+}
+
+# pspnum FILE: all numbers of a psp8 / UPF file, one per line, each followed
+# by a flag: 1 for a value at r = 0 (psp8: the data rows "1  0.0 ..."; UPF:
+# the first number of a radial data block), else 0.  Words, XML tags and the
+# generation dates (psp8 pspd, UPF date=) are skipped
+pspnum() {
+  awk '/zatom,zion,pspd/{print $1, 0; print $2, 0; next}
+       /^ *date=/{next}
+       /<PP_/ && /type="real"/ && !/<PP_R / && !/<PP_RAB/ {first=1; next}
+       $1=="1" && $2 ~ /^0\.0+E\+00$/ {print $1, 0; print $2, 0
+         for(i=3;i<=NF;i++){x=$i; gsub(/[Dd]/,"E",x); print x, 1}; next}
+       {gsub(/[<>="]/," "); for(i=1;i<=NF;i++) if($i ~ /^[-+]?[0-9]*\.?[0-9]+([EeDd][-+]?[0-9]+)?$/){x=$i; gsub(/[Dd]/,"E",x); print x, (first?1:0); first=0}}' "$1"
+}
+# pspcmp NEW REF TOL TOL0: number of values that differ by more than TOL
+# (TOL0 for the values at r = 0) both absolutely and relatively, or "count"
+# if the numbers of values differ
+pspcmp() {
+  pspnum "$1" > "$1.num"; pspnum "$2" > "$1.refnum"
+  if [ $(wc -l < "$1.num") -ne $(wc -l < "$1.refnum") ]; then echo count
+  else
+    paste "$1.num" "$1.refnum" | awk -v t=$3 -v t0=$4 '{d=$1-$3; if(d<0)d=-d; a=$3; if(a<0)a=-a;
+      tt=($4==1?t0:t); if(d>tt && d>tt*a) n++} END{print n+0}'
+  fi
+  rm -f "$1.num" "$1.refnum"
 }
 
 # close A B TOL rel|abs: succeeds if A and B are both present and agree
@@ -79,7 +115,8 @@ if [ "$1" = __run ]; then
   cp "$TESTDIR/data/$name.dat" "$rundir/"
   # stderr kept apart: gfortran may print notes there at STOP (e.g. about
   # IEEE_DENORMAL on x86) that are not part of the output being checked
-  (cd "$rundir" && "$EXE" < $name.dat > ${name}_m.out 2> ${name}_m.err)
+  rm -f "$rundir/${name}_m.psp8" "$rundir/${name}_m.upf" "$rundir/${name}_m.psml"
+  (cd "$rundir" && "$EXE" -o ${name}_m < $name.dat > ${name}_m.out 2> ${name}_m.err)
   status=$?
 
   msg=""
@@ -97,6 +134,19 @@ if [ "$1" = __run ]; then
   close $ep_out $ep_ref $TOL rel    || msg="$msg Epseudo($ep_out vs ref $ep_ref)"
   close $ev_out $ev_ref $TOL_EV abs || msg="$msg eval($ev_out vs ref $ev_ref)"
   close $eb_out $eb_ref $TOL_EB abs || msg="$msg Ebasis($eb_out vs ref $eb_ref)"
+  # pseudopotential files
+  for ext in psp8 upf; do
+    [ -f "$refdir/${name}_m.$ext" ] || continue
+    if [ -f "$rundir/${name}_m.$ext" ]; then
+      n=$(pspcmp "$rundir/${name}_m.$ext" "$refdir/${name}_m.$ext" $TOL_PSP $TOL_PSP0)
+      [ "$n" != 0 ] && msg="$msg $ext-file($n values beyond $TOL_PSP / $TOL_PSP0 at r=0)"
+    else
+      msg="$msg no-$ext-file"
+    fi
+  done
+  if [ -f "$refdir/${name}_m.psml" ]; then
+    grep -q '</psml>' "$rundir/${name}_m.psml" 2>/dev/null || msg="$msg no-complete-psml-file"
+  fi
 
   if [ $SUITE = cnf ]; then
     grep -q "WARNING no output for configuration" "$out" \
