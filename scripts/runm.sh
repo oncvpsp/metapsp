@@ -15,8 +15,9 @@ PLOTFILE=$1_m.plot
 
 TEMP=$$.tmp
 
-$PREFIX/src/oncvpspm.x <$INFILE >$OUTFILE  #Edit if your executable is
-                                            #in another directory
+# -o: the pseudopotential files go to $1_m.psp8, $1_m.upf, $1_m.psml
+$PREFIX/src/oncvpspm.x -o $1_m <$INFILE >$OUTFILE  #Edit if your executable is
+                                                  #in another directory
 
 awk 'BEGIN{out=0};/GNUSCRIPT/{out=0}; {if(out == 1) {print}};\
 	/DATA FOR PLOTTING/{out=1}' $OUTFILE >$PLOTFILE

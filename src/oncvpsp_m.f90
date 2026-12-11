@@ -36,6 +36,7 @@
  use m_psmlout, only: PSML_PATCH
  use m_psmlout, only: get_ec_hints
 
+ use m_pspfiles, only : pspfiles_init, psp_radix, psp_note
  Use globalmath_loc
  Use r2scanmod
 
@@ -134,6 +135,9 @@
      write(6,'(a/)') 'Non-relativistic Calculation'
  end if
 
+
+! command-line option -o <radix>: separate pseudopotential files (m_pspfiles)
+ call pspfiles_init()
 
 ! read input data
  inline=0
@@ -887,7 +891,8 @@
 
   irct=ircmax
 
-   write(6,'(/a)',advance="no") '<?xml version="1.0" encoding="UTF-8" ?>'
+   if(len_trim(psp_radix)==0) &
+&   write(6,'(/a)',advance="no") '<?xml version="1.0" encoding="UTF-8" ?>'
 
    call get_ec_hints(cvgplt,mxprj,lmax)
 
@@ -901,6 +906,8 @@
 &               lpopt,ncnf,nvcnf,nacnf,lacnf,ncon,nbas, &
 &               depsh,dvloc0,epsh1,epsh2,fcfact,rlmax,rcfact, &
 &               ep,qcut,debl,facnf)
+
+   call psp_note('psml')
 
  end if
 

@@ -58,7 +58,11 @@
 !uupsa  pseudo-atomic orbital array
 !ea  psuedo-orbital eigenvalues
 
+ use m_pspfiles, only : psp_open, psp_close
+
  implicit none
+
+ integer :: lun   ! psp file unit (m_pspfiles: 6 without -o)
  integer, parameter :: dp=kind(1.0d0)
 
  real(dp), parameter :: pi=3.141592653589793238462643383279502884197_dp
@@ -174,12 +178,13 @@
 
 ! section for upf output for pwscf
 
- write(6,'(/a)') 'Begin PSP_UPF'
+ call psp_open('upf',lun)
+ if(lun==6) write(6,'(/a)') 'Begin PSP_UPF'
 
- write(6,'(a,/a)') &
+ write(lun,'(a,/a)') &
 &      '<UPF version="2.0.1">', &
 &      '  <PP_INFO>'
- write(6,'(/t2,a/t2,a/t2,a/t2,a/t2,a/t2,a/t2,a//)') &
+ write(lun,'(/t2,a/t2,a/t2,a/t2,a/t2,a/t2,a/t2,a//)') &
        'This pseudopotential file has been produced using the code', &
 &      'METAPSP-1.0.0, a code for metagga functails adapted in 2024 from',&
 &      'ONCVPSP  (Optimized Norm-Conservinng Vanderbilt PSeudopotential)', &
@@ -188,183 +193,186 @@
 &      'Documentation with the package provides a full discription of the', &
 &      'input data below.'
 
- write(6,'(t2,a/t2,a/t2,a/t2,a//)') &
+ write(lun,'(t2,a/t2,a/t2,a/t2,a//)') &
 &      'While it is not required under the terms of the GNU GPL, it is',&
 &      'suggested that you cite D. R. Hamann, Phys. Rev. B 88, 085117 (2013)',&
 &      'in any publication using these pseudopotentials.' 
 
- write(6,'(a)') &
+ write(lun,'(a)') &
 &      '    <PP_INPUTFILE>'
 
 ! output printing (echos input data)
 
- write(6,'(a)') '# ATOM AND REFERENCE CONFIGURATION'
- write(6,'(a)') '# atsym  z   nc   nv     iexc    psfile'
- write(6,'(a,a,f6.2,2i5,i8,2a)') '  ',trim(atsym),zz,nc,nv,iexc, &
+ write(lun,'(a)') '# ATOM AND REFERENCE CONFIGURATION'
+ write(lun,'(a)') '# atsym  z   nc   nv     iexc    psfile'
+ write(lun,'(a,a,f6.2,2i5,i8,2a)') '  ',trim(atsym),zz,nc,nv,iexc, &
 &      '      ',trim(psfile)
- write(6,'(a/a)') '#','#   n    l    f        energy (Ha)'
+ write(lun,'(a/a)') '#','#   n    l    f        energy (Ha)'
  do ii=1,nc+nv
-   write(6,'(2i5,f8.2,f20.10)') na(ii),la(ii),fa(ii),ea(ii)
+   write(lun,'(2i5,f8.2,f20.10)') na(ii),la(ii),fa(ii),ea(ii)
  end do
 
- write(6,'(a/a/a)') '#','# PSEUDOPOTENTIAL AND OPTIMIZATION','# lmax'
- write(6,'(i5)')  lmax
- write(6,'(a/a)') '#','#   l,   rc,      ep,       ncon, nbas, qcut'
+ write(lun,'(a/a/a)') '#','# PSEUDOPOTENTIAL AND OPTIMIZATION','# lmax'
+ write(lun,'(i5)')  lmax
+ write(lun,'(a/a)') '#','#   l,   rc,      ep,       ncon, nbas, qcut'
  do l1=1,lmax+1
-   write(6,'(i5,2f10.5,2i5,f10.5)') l1-1,rc0(l1),ep(l1),ncon(l1),&
+   write(lun,'(i5,2f10.5,2i5,f10.5)') l1-1,rc0(l1),ep(l1),ncon(l1),&
 &        nbas(l1),qcut(l1)
  end do
 
- write(6,'(a/a/a,a)') '#','# LOCAL POTENTIAL','# lloc, lpopt,  rc(5),', &
+ write(lun,'(a/a/a,a)') '#','# LOCAL POTENTIAL','# lloc, lpopt,  rc(5),', &
 &      '   dvloc0'
- write(6,'(2i5,f10.5,a,f10.5)') lloc,lpopt,rc0(5),'   ',dvloc0
+ write(lun,'(2i5,f10.5,a,f10.5)') lloc,lpopt,rc0(5),'   ',dvloc0
 
- write(6,'(a/a/a)') '#','# VANDERBILT-KLEINMAN-BYLANDER PROJECTORs', &
+ write(lun,'(a/a/a)') '#','# VANDERBILT-KLEINMAN-BYLANDER PROJECTORs', &
 &      '# l, nproj, debl'
  do l1=1,lmax+1
-   write(6,'(2i5,f10.5)') l1-1,nproj(l1),debl(l1)
+   write(lun,'(2i5,f10.5)') l1-1,nproj(l1),debl(l1)
  end do
 
- write(6,'(a/a/a)') '#','# MODEL CORE CHARGE', &
+ write(lun,'(a/a/a)') '#','# MODEL CORE CHARGE', &
 &      '# icmod, fcfact, rcfact'
- write(6,'(i5,2f10.5)') icmod,fcfact,rcfact
+ write(lun,'(i5,2f10.5)') icmod,fcfact,rcfact
 
- write(6,'(a/a/a)') '#','# LOG DERIVATIVE ANALYSIS', &
+ write(lun,'(a/a/a)') '#','# LOG DERIVATIVE ANALYSIS', &
 &      '# epsh1, epsh2, depsh'
- write(6,'(3f8.2)') epsh1,epsh2,depsh
+ write(lun,'(3f8.2)') epsh1,epsh2,depsh
 
- write(6,'(a/a/a)') '#','# OUTPUT GRID','# rlmax, drl'
- write(6,'(2f8.2)') rlmax,drl
+ write(lun,'(a/a/a)') '#','# OUTPUT GRID','# rlmax, drl'
+ write(lun,'(2f8.2)') rlmax,drl
 
- write(6,'(a/a/a)') '#','# TEST CONFIGURATIONS','# ncnf'
- write(6,'(i5)') ncnf
- write(6,'(a/a)') '# nvcnf','#   n    l    f'
+ write(lun,'(a/a/a)') '#','# TEST CONFIGURATIONS','# ncnf'
+ write(lun,'(i5)') ncnf
+ write(lun,'(a/a)') '# nvcnf','#   n    l    f'
  do jj=2,ncnf+1
-   write(6,'(i5)') nvcnf(jj)
+   write(lun,'(i5)') nvcnf(jj)
    do ii=nc+1,nc+nvcnf(jj)
-     write(6,'(2i5,f8.2)') nacnf(ii,jj),lacnf(ii,jj),facnf(ii,jj)
+     write(lun,'(2i5,f8.2)') nacnf(ii,jj),lacnf(ii,jj),facnf(ii,jj)
    end do
-   write(6,'(a)') '#'
+   write(lun,'(a)') '#'
  end do
- write(6,'(a)') &
+ write(lun,'(a)') &
 &      '    </PP_INPUTFILE>'
 
- write(6,'(a,3(/a))') &
+ write(lun,'(a,3(/a))') &
 &      '  </PP_INFO>', &
 &      '  <!--                               -->', &
 &      '  <!-- END OF HUMAN READABLE SECTION -->', &
 &      '  <!--                               -->'
 
- write(6,'(a)') &
+ write(lun,'(a)') &
 &      '    <PP_HEADER'
 
-   write(6,'(t8,a)') &
+   write(lun,'(t8,a)') &
 &        'generated="Generated using METAPSP code by D. R. Hamann"'
-   write(6,'(t8,a)') &
+   write(lun,'(t8,a)') &
 &        'author="anonymous"'
-   write(6,'(t8,5a)') &
+   write(lun,'(t8,5a)') &
 &        'date="',pspd(:),'"'
-   write(6,'(t8,a)') &
+   write(lun,'(t8,a)') &
 &        'comment=""'
-   write(6,'(t8,a,a2,a)') &
+   write(lun,'(t8,a,a2,a)') &
 &        'element="',atsym,'"'
-   write(6,'(t8,a)') &
+   write(lun,'(t8,a)') &
 &        'pseudo_type="NC"'
  if(srel) then
-   write(6,'(t8,a)') &
+   write(lun,'(t8,a)') &
 &        'relativistic="scalar"'
  else
-   write(6,'(t8,a)') &
+   write(lun,'(t8,a)') &
 &        'relativistic="F"'
  end if
-   write(6,'(t8,a)') &
+   write(lun,'(t8,a)') &
 &        'is_ultrasoft="F"'
-   write(6,'(t8,a)') &
+   write(lun,'(t8,a)') &
 &        'is_paw="F"'
-   write(6,'(t8,a)') &
+   write(lun,'(t8,a)') &
 &        'is_coulomb="F"'
-   write(6,'(t8,a)') &
+   write(lun,'(t8,a)') &
 &        'has_so="F"'
-   write(6,'(t8,a)') &
+   write(lun,'(t8,a)') &
 &        'has_wfc="F"'
-   write(6,'(t8,a)') &
+   write(lun,'(t8,a)') &
 &        'has_gipaw="F"'
 
    if(icmod>=1) then
-     write(6,'(t8,a)') &
+     write(lun,'(t8,a)') &
 &        'core_correction="T"'
    else
-     write(6,'(t8,a)') &
+     write(lun,'(t8,a)') &
 &        'core_correction="F"'
   end if
   
 ! Specify that the file contains valence tau and model "core" tau for metaGGA
-   write(6,'(t8,a)') &
+   write(lun,'(t8,a)') &
 &        'with_metagga_info="T"'
    
    if(iexc==3 .or. iexc==-001009) then
-     write(6,'(t8,a)') &
+     write(lun,'(t8,a)') &
 &        'functional="PZ"'
 
    else if(iexc==4 .or. iexc==-101130) then
-     write(6,'(t8,a)') &
+     write(lun,'(t8,a)') &
 &        'functional="PBE"'
 
    else if(iexc==5 .or. iexc==-642645 .or. iexc==-645642) then ! TODO : add libxc code for R2SCAN01
-     write(6,'(t8,a)') &
+     write(lun,'(t8,a)') &
 &        'functional="R2SCAN01"'
 
    else if(iexc==-109134 .or. iexc==-134109) then
-     write(6,'(t8,a)') &
+     write(lun,'(t8,a)') &
 &        'functional="PW91"'
 
    else if(iexc==-116133 .or. iexc==-133116) then
-     write(6,'(t8,a)') &
+     write(lun,'(t8,a)') &
 &        'functional="PBESOL"'
 
    else if(iexc==-102130 .or. iexc==-130102) then
-     write(6,'(t8,a)') &
+     write(lun,'(t8,a)') &
 &        'functional="REVPBE"'
 
    else if(iexc==-106132 .or. iexc==-132106) then
-     write(6,'(t8,a)') &
+     write(lun,'(t8,a)') &
 &        'functional="BP"'
 
    else if(iexc==-106131 .or. iexc==-131106) then
-     write(6,'(t8,a)') &
+     write(lun,'(t8,a)') &
 &        'functional="BLYP"'
 
    else if(iexc==-118130 .or. iexc==-130118) then
-     write(6,'(t8,a)') &
+     write(lun,'(t8,a)') &
 &        'functional="WC"'
 
    else if(iexc==-707708 .or. iexc==-708707) then
-     write(6,'(t8,a)') &
+     write(lun,'(t8,a)') &
 &        'functional="TASK"'
 
    else
+! the error goes to the output, not to the .upf file
      write(6,'(/a,i8,a)') &
 &        'ERROR upfout: iexc = ',iexc,' is presently unsupported for UPF output'
+! no incomplete .upf file is left behind
+     if(lun/=6) close(lun,status='delete')
      stop
    end if
 
-   write(6,'(t8,a,f8.2,a)') &
+   write(lun,'(t8,a,f8.2,a)') &
 &        'z_valence="',zion,'"'
 
-   write(6,'(t8,a,1p,e20.11,a)') &
+   write(lun,'(t8,a,1p,e20.11,a)') &
 &        'total_psenergy="',2*epstot,'"'
 
-   write(6,'(t8,a,1p,e20.11,a)') &
+   write(lun,'(t8,a,1p,e20.11,a)') &
 &        'rho_cutoff="',rl(nrl),'"'
 
-   write(6,'(t8,a,i1,a)') &
+   write(lun,'(t8,a,i1,a)') &
 &        'l_max="',lmax,'"'
 
    if(lloc==4) then
-     write(6,'(t8,a)') &
+     write(lun,'(t8,a)') &
 &        'l_local="-1"'
    else
-     write(6,'(t8,a,i1,a)') &
+     write(lun,'(t8,a,i1,a)') &
 &        'l_local="',lloc,'"'
    end if
 
@@ -385,49 +393,49 @@
    if(mod(nrlproj,2)/=0) nrlproj=nrlproj+1
    if(mod(nrlproj,4)/=0) nrlproj=nrlproj+2  !make divisible by 4 to use for 0 compression below
 
-   write(6,'(t8,a,i6,a)') &
+   write(lun,'(t8,a,i6,a)') &
 &        'mesh_size="',nrl,'"'
 
-   write(6,'(t8,a,i1,a)') &
+   write(lun,'(t8,a,i1,a)') &
 &        'number_of_wfc="',nv,'"'
 
-   write(6,'(t8,a,i1,a)') &
+   write(lun,'(t8,a,i1,a)') &
 &        'number_of_proj="',ntotproj,'"/>' !end of PP_HEADER
 
-   write(6,'(t2,a)') &
+   write(lun,'(t2,a)') &
 &        '<PP_MESH>'
 
- write(6,'(t4,a,i4,a)') &
+ write(lun,'(t4,a,i4,a)') &
 &      '<PP_R type="real"  size="',nrl,'" columns="8">'
 
- write(6,'(8f10.4)') (rl(ii),ii=1,nrl)
+ write(lun,'(8f10.4)') (rl(ii),ii=1,nrl)
 
- write(6,'(t4,a)') &
+ write(lun,'(t4,a)') &
 &      '</PP_R>'
 
- write(6,'(t4,a,i4,a)') &
+ write(lun,'(t4,a,i4,a)') &
 &      '<PP_RAB type="real"  size="',nrl,'" columns="8">'
 
- write(6,'(8f10.4)') (drl,ii=1,nrl)
+ write(lun,'(8f10.4)') (drl,ii=1,nrl)
 
- write(6,'(t4,a)') &
+ write(lun,'(t4,a)') &
 &      '</PP_RAB>'
 
-   write(6,'(t2,a)') &
+   write(lun,'(t2,a)') &
 &        '</PP_MESH>'
 
 ! write local potential with factor of 2 for Rydberg units
- write(6,'(a,i4,a)') &
+ write(lun,'(a,i4,a)') &
 &      '  <PP_LOCAL type="real"  size="',nrl,'" columns="4">'
 
- write(6,'(1p,4e20.10)') (2.0d0*vpl(ii,lloc+1),ii=1,nrl)
+ write(lun,'(1p,4e20.10)') (2.0d0*vpl(ii,lloc+1),ii=1,nrl)
 
- write(6,'(a)') &
+ write(lun,'(a)') &
 &      '  </PP_LOCAL>'
 
 ! loop on angular mommentum for projector outputs
 
- write(6,'(t2,a)') &
+ write(lun,'(t2,a)') &
 &      '<PP_NONLOCAL>'
 
  dmat(:,:)=0.0d0
@@ -443,122 +451,123 @@
      else
         write(cproj,'(i2)') iproj
      end if
-     write(6,'(t4,a)') &
+     write(lun,'(t4,a)') &
 &            '<PP_BETA.'//trim(cproj)
-     write(6,'(t8,a)') &
+     write(lun,'(t8,a)') &
 &          'type="real"'
-     write(6,'(t8,a,i4,a)') &
+     write(lun,'(t8,a,i4,a)') &
 &          'size="',nrl,'"'
 !&          'size="',nrlproj,'"'
-     write(6,'(t8,a)') &
+     write(lun,'(t8,a)') &
 &          'columns="4"'
-     write(6,'(t8,a)') &
+     write(lun,'(t8,a)') &
 &          'index="'//trim(cproj)//'"'
 !     write(6,'(t8,a)') &
 !&          'label="3P"'
-     write(6,'(t8,a,i1,a)') &
+     write(lun,'(t8,a,i1,a)') &
 &          'angular_momentum="',l1-1,'"'
-     write(6,'(t8,a,i4,a)') &
+     write(lun,'(t8,a,i4,a)') &
 &          'cutoff_radius_index="',nrlproj,'"'
-     write(6,'(t8,a,1p,e20.10,a)') &
+     write(lun,'(t8,a,1p,e20.10,a)') &
 &          'cutoff_radius="',(nrlproj-1)*drl,'" >'
 
-     write(6,'(1p,4e20.10)') (vkbl(ii,jj,l1),ii=1,nrlproj)
-     write(6,'(1p,4f3.0)') (0.d0,ii=nrlproj+1,nrl)
+     write(lun,'(1p,4e20.10)') (vkbl(ii,jj,l1),ii=1,nrlproj)
+     write(lun,'(1p,4f3.0)') (0.d0,ii=nrlproj+1,nrl)
 
-     write(6,'(t4,a)') &
+     write(lun,'(t4,a)') &
 &            '</PP_BETA.'//trim(cproj)//'>'
    end do
  end do
 
- write(6,'(t4,a,i4,a)') &
+ write(lun,'(t4,a,i4,a)') &
 &      '<PP_DIJ type="real"  size="',ntotproj**2,'" columns="4">'
 
- write(6,'(1p,4e20.10)') ((dmat(ii,jj),ii=1,ntotproj),jj=1,ntotproj)
+ write(lun,'(1p,4e20.10)') ((dmat(ii,jj),ii=1,ntotproj),jj=1,ntotproj)
 
- write(6,'(t4,a)') &
+ write(lun,'(t4,a)') &
 &      '</PP_DIJ>'
 
- write(6,'(t2,a)') &
+ write(lun,'(t2,a)') &
 &      '</PP_NONLOCAL>'
 
- write(6,'(t2,a)') &
+ write(lun,'(t2,a)') &
 &      '<PP_PSWFC>'
  do ii=1,nv
   l1 = la(nc+ii)
-  write(6,'(t4,a,i1)') &
+  write(lun,'(t4,a,i1)') &
 &       '<PP_CHI.',ii
-  write(6,'(t8,a)') &
+  write(lun,'(t8,a)') &
 &       'type="real"'
-  write(6,'(t8,a,i4,a)') &
+  write(lun,'(t8,a,i4,a)') &
 &       'size="',nrl,'"'
-  write(6,'(t8,a)') &
+  write(lun,'(t8,a)') &
 &       'columns="4"'
-  write(6,'(t8,a,i1,a)') &
+  write(lun,'(t8,a,i1,a)') &
 &       'index="',ii,'"'
-  write(6,'(t8,a,f6.3,a)') &
+  write(lun,'(t8,a,f6.3,a)') &
 &       'occupation="',fa(nc+ii),'"'
-  write(6,'(t8,a,e20.10,a)') &
+  write(lun,'(t8,a,e20.10,a)') &
 &       'pseudo_energy="',2*ea(nc+ii),'"'
-  write(6,'(t8,a,i1,a,a)') &
+  write(lun,'(t8,a,i1,a,a)') &
 &       'label="',na(nc+ii),lnames(l1+1:l1+1),'"'
-     write(6,'(t8,a,i1,a)') &
+     write(lun,'(t8,a,i1,a)') &
 &          'l="',l1,'" >'
   
-  write(6,'(1p,4e20.10)') (uual(jj,ii),jj=1,nrl)
+  write(lun,'(1p,4e20.10)') (uual(jj,ii),jj=1,nrl)
   
-  write(6,'(t4,a,i1,a)') &
+  write(lun,'(t4,a,i1,a)') &
 &       '</PP_CHI.',ii,'>'
 
  end do
- write(6,'(t2,a)') &
+ write(lun,'(t2,a)') &
 &      '</PP_PSWFC>'
 
- write(6,'(t2,a,i4,a)') &
+ write(lun,'(t2,a,i4,a)') &
 &      '<PP_NLCC type="real"  size="',nrl,'" columns="4">'
 
- write(6,'(1p,4e20.10)') (rhomodl(ii,1)/(4.0d0*pi),ii=1,nrl)
+ write(lun,'(1p,4e20.10)') (rhomodl(ii,1)/(4.0d0*pi),ii=1,nrl)
 
- write(6,'(t2,a)') &
+ write(lun,'(t2,a)') &
 &      '</PP_NLCC>'
 
- write(6,'(t2,a,i4,a)') &
+ write(lun,'(t2,a,i4,a)') &
 &      '<PP_RHOATOM type="real"  size="',nrl,'" columns="4">'
 
- write(6,'(1p,4e20.10)') ((rl(ii)**2)*rhol(ii),ii=1,nrl)
+ write(lun,'(1p,4e20.10)') ((rl(ii)**2)*rhol(ii),ii=1,nrl)
 
- write(6,'(t2,a)') &
+ write(lun,'(t2,a)') &
 &      '</PP_RHOATOM>'
 
 ! Additions for metagga -- valence tau and model "core" tau
 
- write(6,'(t2,a,i4,a)') &
+ write(lun,'(t2,a,i4,a)') &
 &      '<PP_TAUMOD type="real"  size="',nrl,'" columns="4">'
 
 ! NB: output Ry units for UPF
 ! NB2; do not use a 1/4pi factor from output, to mirror what is done for the psp8 output format and for the UPF NLCC density as well
- write(6,'(1p,4e20.10)') (2*taumodl(ii),ii=1,nrl)
+ write(lun,'(1p,4e20.10)') (2*taumodl(ii),ii=1,nrl)
 
- write(6,'(t2,a)') &
+ write(lun,'(t2,a)') &
 &      '</PP_TAUMOD>'
 
- write(6,'(t2,a,i4,a)') &
+ write(lun,'(t2,a,i4,a)') &
 &      '<PP_TAUATOM type="real"  size="',nrl,'" columns="4">'
 
 ! NB: output Ry units for UPF
- write(6,'(1p,4e20.10)') (2*taupsl(ii),ii=1,nrl)
+ write(lun,'(1p,4e20.10)') (2*taupsl(ii),ii=1,nrl)
 
- write(6,'(t2,a)') &
+ write(lun,'(t2,a)') &
 &      '</PP_TAUATOM>'
 
- write(6,'(a)') &
+ write(lun,'(a)') &
 &      '</UPF>'
 
   
  deallocate(rhol,rl,vkbl,vpl,rhomodl,dmat,taupsl,taumodl)
 
 ! write termination flag
- write(6,'(/a)') 'END_PSP'
+ if(lun==6) write(6,'(/a)') 'END_PSP'
+ call psp_close('upf',lun)
 
  return
  end subroutine upfout_m

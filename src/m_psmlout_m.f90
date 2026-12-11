@@ -99,6 +99,7 @@ module m_psmlout
 
   use xmlf90_wxml     ! To write XML files
   use m_uuid        ! To generate uuid
+  use m_pspfiles, only : psp_radix   ! -o <radix>: separate .psml file
 
  implicit none
 
@@ -186,12 +187,18 @@ module m_psmlout
   call date_and_time(VALUES=dtime)
   write(datestr,"(i4,'-',i2.2,'-',i2.2)") dtime(1:3)
 
+  if (len_trim(psp_radix) == 0) then
   call xml_OpenFile(PSML_FILENAME,xf, indent=.false.)
 
 !DRH hack  to add psml file to standard output
   close(xf%lun, status="delete")
 
   xf%lun=6
+  else
+! option -o <radix> (m_pspfiles): separate file <radix>.psml
+    call xml_OpenFile(trim(psp_radix)//'.psml',xf, indent=.false.)
+    call xml_AddXMLDeclaration(xf,"UTF-8")
+  end if
 ! call xml_AddXMLDeclaration(xf,"UTF-8")
 !END DRH hack
 
@@ -1265,7 +1272,7 @@ subroutine get_psml_options(write_wfns,check_interp,relat_output_spec)
       spec = ""
       n_opts = 0
       do
-         call getopts('wr:c',opt_name,opt_arg,n_opts,iostat)
+         call getopts('wr:co:',opt_name,opt_arg,n_opts,iostat)
          if (iostat /= 0) exit
          select case(opt_name)
            case ('c')
@@ -1274,9 +1281,11 @@ subroutine get_psml_options(write_wfns,check_interp,relat_output_spec)
               write_wfns = .true.
            case ('r')
               read(opt_arg,*) spec
+           case ('o')
+              ! -o <radix>: read by m_pspfiles
            case ('?',':')
              write(0,*) "Invalid option: ", opt_arg(1:1)
-             write(0,*) "Usage: oncvpsp [-c -w -r spec]"
+             write(0,*) "Usage: oncvpsp [-o radix] [-c -w -r spec]"
              write(0,*) " -c  : produce interpolation .check files"
              write(0,*) " -w  : output pseudo-wavefunctions in psml file"
              write(0,*) " -r [ lj | sr-so | both ] : kind of relativistic output" 

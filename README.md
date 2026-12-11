@@ -68,12 +68,12 @@ To test the executable, you can go to `tests/data` and run the `runm.sh` script 
 `oncvpspm.x` is designed to be run by the script `runm.sh` found in `scripts`.
 You will probably want to create a new directory in the oncvpsp main
 directory for your own psp input data and results. The input should be
-named `<prefix>.dat`, and the output will be `<prefix>.out`. The command
+named `<prefix>.dat`, and the output will be `<prefix>_m.out`. The command
 in your new directory
 
-    ../scripts/run.sh <prefix>
+    ../scripts/runm.sh <prefix>
 
-should run the code (5-10 seconds?), create `<prefix>.out` in your directory,
+should run the code (5-10 seconds?), create `<prefix>_m.out` in your directory,
 and start gnuplot to lead you through a series of plots ("hit enter to
 continue") to evaluate your results.
 The command
@@ -84,11 +84,23 @@ will do the obvious, and the command
 
     ../scripts/extract.sh <prefix> <pspdirectory>
 
-will cause an ABINIT-readable pseudopotential file in the psp8 format, or a
-Quantum ESPRESSO-readable pseudopotential in the UPF format to be created in the
-`~/<pspdirectory>`.  The plotting and pseudopotential data are all saved in the
-`<prefix>.out` file. The last input datum on the first data line determines
-which format is produced by METAPSP.  A copy of the input data is also
+will copy the ABINIT-readable pseudopotential file in the psp8 format, the
+Quantum ESPRESSO-readable pseudopotential in the UPF format, or the PSML file
+to `~/<pspdirectory>` (`<prefix>` is the radix of the output file, e.g. `Si_m`).
+The last input datum on the first data line (psfile: psp8, upf, psml, all or
+none) determines which formats are produced by METAPSP.
+
+The pseudopotential files are written separately when the radix is given on
+the command line:
+
+    oncvpspm.x -o <radix> < <prefix>.dat > <radix>.out
+
+writes `<radix>.psp8`, `<radix>.upf` and `<radix>.psml` (as requested by psfile)
+and notes each file in the output ("psp8 file written: ..."); `runm.sh` and
+`runmsr.sh` pass `-o <prefix>_m`.  Without `-o` the files are written to the
+standard output as before, between "Begin PSPCODE8" or "Begin PSP_UPF" and
+"END_PSP" (PSML: from "<?xml" to "</psml>"), and `extract.sh` extracts them
+from there.  The plotting data are saved in the `<prefix>_m.out` file.  A copy of the input data is also
 saved at the head of the `<prefix>.out` file. The remaining text above the
 "DATA FOR PLOTTING" line reports a variety of consistency checks, information
 about the pseudo wave functions, diagnostic checks, and convergence
