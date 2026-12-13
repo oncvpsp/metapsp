@@ -10,6 +10,9 @@
 #     valence eigenvalue of the reference configuration (TOL_EV, Ha) and the
 #     highest bound-state energy from the basis diagonalization with the final
 #     pseudopotential in the ghost test (TOL_EB, Ha)
+#   - the well states (unbound projector reference states) have the same
+#     principal quantum numbers n as in the reference and their half-point
+#     radii agree to TOL_WR (bohr, printed with 4 decimals)
 #
 # Usage: sh scripts/run_tests.sh   (from any directory; needs src/oncvpspm.x)
 # NPROC sets the number of runs done in parallel (default 4).
@@ -38,6 +41,7 @@ TOL_EB=2.0e-6     # ghost-test energies printed with 6 decimals
 TOL_CNF=1.0e-7    # test-configuration total energies (9 significant digits)
 TOL_PSP=1.0e-6    # psp8/UPF files, every value: abs or rel
 TOL_PSP0=1.0e-4   # psp8/UPF files, values at r = 0 (extrapolated): abs or rel
+TOL_WR=2.0e-4     # well-state half-point radii (4 decimals)
 
 # prints: pseudoatom total energy, highest valence eigenvalue (last row of the
 # "n l MGGA eval <|KE,VLOC,VKB|> delta" table) and E Basis Diag. of the
@@ -84,6 +88,12 @@ close() {
     'BEGIN{ if (a=="-" || b=="-") exit 1
             d=a-b; if(d<0)d=-d; s=1; if(m=="rel"){s=(b<0?-b:b)}
             exit !(d<=t*s) }'
+}
+
+# wellst FILE: n and half-point radius of each well state, in output order
+wellst() {
+  awk '/Wellstate for/ { n=$NF; w=1; next }
+       w && /half-point radius =/ { printf " %s %s", n, $NF; w=0 }' "$1"
 }
 
 # cnfe FILE: prints the AE_tst and PS_tst energies of all test configurations
@@ -146,6 +156,22 @@ if [ "$1" = __run ]; then
   done
   if [ -f "$refdir/${name}_m.psml" ]; then
     grep -q '</psml>' "$rundir/${name}_m.psml" 2>/dev/null || msg="$msg no-complete-psml-file"
+  fi
+  w_out=$(wellst "$out"); w_ref=$(wellst "$ref")
+  set -- $w_out; nw_out=$#
+  set -- $w_ref; nw_ref=$#
+  if [ $nw_out -ne $nw_ref ]; then
+    msg="$msg wellstates($((nw_out/2)) vs ref $((nw_ref/2)))"
+  else
+    set -- $w_out; i=0
+    for r in $w_ref; do
+      i=$((i+1)); eval "o=\${$i}"
+      if [ $((i%2)) -eq 1 ]; then
+        [ "$o" = "$r" ] || msg="$msg well-n[$(((i+1)/2))]($o vs ref $r)"
+      else
+        close $o $r $TOL_WR abs || msg="$msg well-r[$((i/2))]($o vs ref $r)"
+      fi
+    done
   fi
 
   if [ $SUITE = cnf ]; then
