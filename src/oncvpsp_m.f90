@@ -45,7 +45,7 @@
  integer, parameter :: dp=kind(1.0d0)
 
 !
- integer :: ii,ierr,iexc,iexct,ios,irps,it,icmod,lpopt
+ integer :: ii,ierr,ierr_ae,iexc,iexct,ios,irps,it,icmod,lpopt
  integer :: jj,kk,ll,l1,lloc,lmax,lt,inline
  integer :: mch,mmax,nc,nlim,nrl
  integer :: nv,irct,ncnf
@@ -381,6 +381,7 @@
    call sratom_m(na,la,ea,fa,rpk,nc,nc+nv,it,rhoc,rho, &
 &              rr,vfull,vh,vxc,tauc,tau,vtau,zz,mmax,iexc, &
 &              etot,dltetot,ierr,srel,ircmin)
+   ierr_ae=ierr
 
     rhov(:)=rho(:)-rhoc(:)
     tauv(:)=tau(:)-tauc(:)
@@ -457,6 +458,12 @@
  write(6,'(a,i6)') '  iterations',it
  if(it .ge. 100) then
   write(6,'(a)') 'oncvpsp: ERROR all-electron reference atom not converged'
+  stop
+ end if
+! sratom_m can also stop early with ierr /= 0 (an eigenvalue not found, or a
+! diverging xc potential): the reference atom is then unusable
+ if(ierr_ae/=0) then
+  write(6,'(a,i4)') 'oncvpsp: ERROR all-electron reference atom failed, ierr =',ierr_ae
   stop
  end if
  write(6,'(a,1p,d18.8)') '  all-electron total energy (Ha)',etot
