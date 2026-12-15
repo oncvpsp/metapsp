@@ -198,6 +198,13 @@
 &      'suggested that you cite D. R. Hamann, Phys. Rev. B 88, 085117 (2013)',&
 &      'in any publication using these pseudopotentials.' 
 
+! units of the meta-GGA blocks, stated so that readers can tell these files
+! from earlier ones (which had 4 pi x tau in Ry, without r**2, in both blocks)
+ write(lun,'(t2,a/t2,a/t2,a//)') &
+&      'Kinetic energy densities in Ry units: PP_TAUMOD = physical model',&
+&      'core tau (as PP_NLCC), PP_TAUATOM = 4 pi r^2 tau (as PP_RHOATOM).',&
+&      'tau = (1/2) sum |grad psi|^2 in Ha, i.e. sum |grad psi|^2 in Ry.'
+
  write(lun,'(a)') &
 &      '    <PP_INPUTFILE>'
 
@@ -543,9 +550,11 @@
  write(lun,'(t2,a,i4,a)') &
 &      '<PP_TAUMOD type="real"  size="',nrl,'" columns="4">'
 
-! NB: output Ry units for UPF
-! NB2; do not use a 1/4pi factor from output, to mirror what is done for the psp8 output format and for the UPF NLCC density as well
- write(lun,'(1p,4e20.10)') (2*taumodl(ii),ii=1,nrl)
+! UPF conventions, as for the densities above: PP_TAUMOD is the physical model
+! core kinetic energy density, like PP_NLCC (no 4 pi, no r**2), and is given in
+! Ry units (factor 2), like every UPF energy.  taumod is stored as 4 pi x the
+! physical value in Ha (code convention), hence 2/(4 pi).
+ write(lun,'(1p,4e20.10)') (2.0d0*taumodl(ii)/(4.0d0*pi),ii=1,nrl)
 
  write(lun,'(t2,a)') &
 &      '</PP_TAUMOD>'
@@ -553,8 +562,9 @@
  write(lun,'(t2,a,i4,a)') &
 &      '<PP_TAUATOM type="real"  size="',nrl,'" columns="4">'
 
-! NB: output Ry units for UPF
- write(lun,'(1p,4e20.10)') (2*taupsl(ii),ii=1,nrl)
+! PP_TAUATOM is the valence pseudo kinetic energy density in the form of
+! PP_RHOATOM: 4 pi r**2 x physical tau, in Ry units (factor 2)
+ write(lun,'(1p,4e20.10)') (2.0d0*(rl(ii)**2)*taupsl(ii),ii=1,nrl)
 
  write(lun,'(t2,a)') &
 &      '</PP_TAUATOM>'
