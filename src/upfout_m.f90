@@ -352,7 +352,9 @@
      write(lun,'(t8,a)') &
 &        'functional="WC"'
 
-   else if(iexc==-707708 .or. iexc==-708707) then
+! TASK = TASK exchange (libxc 707) + PW92 LDA correlation (libxc 12),
+! Aschebrock and Kuemmel, Phys. Rev. Res. 1, 033082 (2019)
+   else if(iexc==-707012 .or. iexc==-12707) then
      write(lun,'(t8,a)') &
 &        'functional="TASK"'
 
