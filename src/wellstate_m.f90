@@ -22,7 +22,8 @@
 !creates quantum well to confine positive-energy state, and calculates
 !the resulting all-electron wave function
 
-!nn  principal quantum number of well state
+!nnin  principal quantum number of well state (in/out: returned increased if
+!      the well search had to move to more nodes)
 !ll  angular momentum
 !irc  index of core radius
 !ep  target energy for well state (>0)
@@ -193,7 +194,9 @@ integer :: irca(6)
    end do !itrwell
 
    if(convg) then
-!    nnin=nn
+!return the node count actually used, so that the caller labels this state
+!correctly and starts the next well state (npa+1) above it (as wellstate_r)
+     nnin=nn
      exit
    end if
  end do !nnloop
