@@ -162,7 +162,11 @@
 
  call psp_open('psp8',lun)
  if(lun==6) write(6,'(/a)') 'Begin PSPCODE8'
- write(lun,'(3a,4f10.5)') atsym,'    ONCVPSP-4.0.1' &
+! line 1 is free text for readers (Abinit, pymatgen and abipy do not parse it):
+! name the generator, so that the meta-GGA columns 4-5 of the model core block
+! (valence and model-core tau instead of the 3rd and 4th derivatives of the
+! model core density) can be recognised
+ write(lun,'(3a,4f10.5)') atsym,'    METAPSP-1.0.1' &
 &  ,'  r_core=',(rc(l1),l1=1,lmax+1)
  write(lun,'(2f12.4, 5a)') zz,zion, '      ', pspd,  &
 &  '    zatom,zion,pspd'
