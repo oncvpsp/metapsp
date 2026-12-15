@@ -199,7 +199,9 @@
 &      'in any publication using these pseudopotentials.' 
 
 ! units of the meta-GGA blocks, stated so that readers can tell these files
-! from earlier ones (which had 4 pi x tau in Ry, without r**2, in both blocks)
+! from earlier ones (which had 4 pi x tau in Ry, without r**2, in both blocks);
+! the PP_TAUMOD and PP_TAUATOM tags carry the same information as attributes
+! (units="Ry", form="tau" / "4pi*r^2*tau"): a file without them is older
  write(lun,'(t2,a/t2,a/t2,a//)') &
 &      'Kinetic energy densities in Ry units: PP_TAUMOD = physical model',&
 &      'core tau (as PP_NLCC), PP_TAUATOM = 4 pi r^2 tau (as PP_RHOATOM).',&
@@ -548,7 +550,7 @@
 ! Additions for metagga -- valence tau and model "core" tau
 
  write(lun,'(t2,a,i4,a)') &
-&      '<PP_TAUMOD type="real"  size="',nrl,'" columns="4">'
+&      '<PP_TAUMOD type="real"  size="',nrl,'" columns="4" units="Ry" form="tau">'
 
 ! UPF conventions, as for the densities above: PP_TAUMOD is the physical model
 ! core kinetic energy density, like PP_NLCC (no 4 pi, no r**2), and is given in
@@ -560,7 +562,7 @@
 &      '</PP_TAUMOD>'
 
  write(lun,'(t2,a,i4,a)') &
-&      '<PP_TAUATOM type="real"  size="',nrl,'" columns="4">'
+&      '<PP_TAUATOM type="real"  size="',nrl,'" columns="4" units="Ry" form="4pi*r^2*tau">'
 
 ! PP_TAUATOM is the valence pseudo kinetic energy density in the form of
 ! PP_RHOATOM: 4 pi r**2 x physical tau, in Ry units (factor 2)
